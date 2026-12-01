@@ -1,0 +1,2291 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<link rel="icon" type="image/png" href="logoQUADAS.png">
+<link rel="apple-touch-icon" href="logoQUADAS.png">
+<title>QUADAS Multi-Framework Risk of Bias Evaluator</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=Lora:ital,wght@0,400;0,500;0,600;1,400&family=IBM+Plex+Mono:wght@300;400;500&family=Plus+Jakarta+Sans:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#f4f1ec;--surface:#ffffff;--surface2:#f0ece4;--surface3:#e8e2d8;
+  --border:#ddd7cc;--border2:#c8bfb0;--text:#1a1712;--text-muted:#6b6055;--text-dim:#8c7e6e;
+  --accent:#2563eb;--accent2:#3b82f6;--accent-bg:rgba(37,99,235,0.06);
+  --low:#166534;--low-bg:rgba(22,101,52,0.08);--low-border:rgba(22,101,52,0.25);
+  --high:#991b1b;--high-bg:rgba(153,27,27,0.08);--high-border:rgba(153,27,27,0.25);
+  --unclear:#92400e;--unclear-bg:rgba(146,64,14,0.08);--unclear-border:rgba(146,64,14,0.25);
+  --na:#78716c;--na-bg:rgba(120,113,108,0.1);
+  --radius:10px;--shadow:0 2px 16px rgba(26,23,18,0.1);
+}
+*{margin:0;padding:0;box-sizing:border-box;}
+body{font-family:'Plus Jakarta Sans',sans-serif;background:var(--bg);color:var(--text);height:100vh;display:flex;flex-direction:column;overflow:hidden;-webkit-font-smoothing:antialiased;}
+
+/* ─── BARRA SUPERIOR (TOPBAR) ─── */
+.topbar{background:var(--surface);border-bottom:1px solid var(--border);padding:0 20px;height:54px;display:flex;align-items:center;justify-content:space-between;flex-shrink:0;z-index:50;box-shadow:0 1px 3px rgba(26,23,18,0.06);}
+.brand{display:flex;align-items:center;gap:11px;}
+.brand-logo{width:36px;height:36px;object-fit:contain;display:block;flex-shrink:0;}
+.brand-name{font-family:'Lora',serif;font-size:17px;letter-spacing:0.1px;color:var(--text);}
+.brand-ver{font-family:'IBM Plex Mono',monospace;font-size:9.5px;color:var(--text-muted);background:var(--surface2);border:1px solid var(--border);padding:2px 7px;border-radius:4px;}
+.project-badge{display:inline-flex;align-items:center;gap:6px;padding:5px 11px;border-radius:20px;background:var(--accent-bg);border:1px solid rgba(37,99,235,.22);color:var(--accent);font-size:11.5px;font-weight:700;cursor:pointer;margin-left:6px;transition:all .12s;max-width:220px;}
+.project-badge:hover{background:rgba(37,99,235,0.12);}
+.project-badge span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.topbar-right{display:flex;align-items:center;gap:5px;}
+
+/* ─── BOTONES ─── */
+.btn{display:inline-flex;align-items:center;gap:5px;padding:6px 13px;border-radius:7px;font-family:'Plus Jakarta Sans',sans-serif;font-size:12px;font-weight:600;cursor:pointer;border:1px solid var(--border);background:var(--surface);color:var(--text-dim);transition:all .14s;white-space:nowrap;}
+.btn:hover{background:var(--surface2);color:var(--text);border-color:var(--border2);}
+.btn-primary{background:var(--text);color:var(--surface);border-color:var(--text);}
+.btn-primary:hover{background:#3a3430;border-color:#3a3430;color:var(--surface);}
+.btn-green{background:var(--low-bg);color:var(--low);border-color:var(--low-border);}
+.btn-green:hover{background:rgba(22,101,52,0.14);color:var(--low);}
+.btn-ghost{background:transparent;border-color:transparent;color:var(--text-muted);}
+.btn-ghost:hover{background:var(--surface2);color:var(--text);}
+.btn-sm{padding:4px 10px;font-size:11px;}
+.btn-danger{background:var(--high-bg);color:var(--high);border-color:var(--high-border);}
+.btn-danger:hover{background:rgba(153,27,27,0.14);color:var(--high);}
+.btn:disabled{opacity:.45;cursor:not-allowed;}
+.btn-block{width:100%;justify-content:center;}
+
+/* ─── DISPOSICIÓN GENERAL ─── */
+.layout{display:flex;flex:1;overflow:hidden;}
+
+/* ─── BARRA LATERAL (SIDEBAR) ─── */
+.sidebar{width:245px;flex-shrink:0;background:var(--surface2);border-right:1px solid var(--border);display:flex;flex-direction:column;overflow:hidden;}
+.sb-header{padding:14px 13px 10px;border-bottom:1px solid var(--border);}
+.sb-title{font-size:9.5px;font-weight:700;text-transform:uppercase;letter-spacing:1.4px;color:var(--text-muted);margin-bottom:9px;}
+.sb-actions{display:flex;gap:5px;}
+.sb-actions .btn{flex:1;justify-content:center;font-size:11px;padding:5px 8px;}
+.studies-scroll{flex:1;overflow-y:auto;padding:6px;}
+.study-card{padding:10px 11px;border-radius:8px;cursor:pointer;margin-bottom:3px;border:1px solid transparent;transition:all .12s;position:relative;background:transparent;}
+.study-card:hover{background:rgba(255,255,255,0.7);}
+.study-card:hover .sc-del{opacity:1;}
+.study-card.active,.study-card.active:hover{background:#dfe9f9;border-color:rgba(37,99,235,0.38);box-shadow:inset 3px 0 0 var(--accent),0 1px 4px rgba(26,23,18,0.08);}
+.sc-ref{font-family:'IBM Plex Mono',monospace;font-size:9px;color:var(--accent);background:var(--accent-bg);border:1px solid rgba(37,99,235,0.18);padding:1px 5px;border-radius:3px;display:inline-block;margin-bottom:2px;}
+.sc-title{font-size:12.5px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding-right:20px;color:var(--text);}
+.sc-meta{font-family:'IBM Plex Mono',monospace;font-size:9.5px;color:var(--text-muted);margin-top:2px;}
+.sc-dots{display:flex;gap:4px;margin-top:7px;flex-wrap:wrap;}
+.sdot{width:7px;height:7px;border-radius:50%;background:var(--surface3);border:1px solid var(--border);transition:background .2s;flex-shrink:0;}
+.sdot.low{background:var(--low);border-color:var(--low-border);}
+.sdot.high{background:var(--high);border-color:var(--high-border);}
+.sdot.unclear{background:var(--unclear);border-color:var(--unclear-border);}
+.sc-del{position:absolute;right:7px;top:10px;width:18px;height:18px;border-radius:4px;background:transparent;border:none;color:var(--text-muted);font-size:13px;cursor:pointer;display:flex;align-items:center;justify-content:center;opacity:0;transition:all .12s;}
+.sc-del:hover{background:var(--high-bg);color:var(--high);}
+.sb-footer{padding:10px 12px;border-top:1px solid var(--border);}
+.sb-storage{font-size:10px;color:var(--text-muted);display:flex;align-items:center;gap:5px;font-family:'IBM Plex Mono',monospace;}
+.storage-dot{width:6px;height:6px;border-radius:50%;background:var(--low);animation:pulse 2.5s infinite;}
+@keyframes pulse{0%,100%{opacity:1;}50%{opacity:.35;}}
+
+/* ─── GRUPOS DE ESTUDIO ─── */
+.groups-scroll{flex-shrink:0;max-height:186px;overflow-y:auto;padding:6px;border-bottom:1px solid var(--border);}
+.group-card{padding:8px 10px;border-radius:8px;cursor:pointer;margin-bottom:3px;border:1px solid transparent;transition:all .12s;position:relative;background:transparent;}
+.group-card:hover{background:rgba(255,255,255,0.7);}
+.group-card:hover .grp-actions{opacity:1;}
+.group-card.active,.group-card.active:hover{background:#dfe9f9;border-color:rgba(37,99,235,0.38);box-shadow:inset 3px 0 0 var(--accent),0 1px 4px rgba(26,23,18,0.08);}
+.grp-name{font-size:12px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding-right:44px;color:var(--text);}
+.grp-meta{display:flex;align-items:center;gap:6px;margin-top:4px;}
+.grp-framework-badge{font-family:'IBM Plex Mono',monospace;font-size:8.5px;font-weight:700;padding:2px 6px;border-radius:10px;letter-spacing:0.3px;white-space:nowrap;}
+.grp-framework-badge.fw-quadas2{background:var(--accent-bg);color:var(--accent);}
+.grp-framework-badge.fw-quadas3{background:rgba(22,101,52,0.1);color:var(--low);}
+.grp-framework-badge.fw-custom{background:var(--na-bg);color:var(--na);}
+.grp-count{font-family:'IBM Plex Mono',monospace;font-size:9.5px;color:var(--text-muted);}
+.grp-actions{position:absolute;right:6px;top:8px;display:flex;gap:2px;opacity:0;transition:opacity .12s;}
+.grp-btn{width:18px;height:18px;border-radius:4px;background:transparent;border:none;color:var(--text-muted);font-size:11px;cursor:pointer;display:flex;align-items:center;justify-content:center;}
+.grp-btn:hover{background:var(--surface3);color:var(--text);}
+.grp-btn.grp-del:hover{background:var(--high-bg);color:var(--high);}
+.group-empty-hint{padding:14px 10px;text-align:center;color:var(--text-muted);font-size:11px;line-height:1.6;}
+
+/* ─── PRINCIPAL (MAIN) ─── */
+.main{flex:1;display:flex;flex-direction:column;overflow:hidden;}
+.tabs{display:flex;background:var(--surface);border-bottom:1px solid var(--border);padding:0 20px;flex-shrink:0;overflow-x:auto;}
+.tabs::-webkit-scrollbar{height:0;}
+.tab-btn{padding:14px 14px;font-size:12px;font-weight:600;color:var(--text-muted);cursor:pointer;border-bottom:2px solid transparent;transition:all .15s;white-space:nowrap;flex-shrink:0;display:flex;align-items:center;gap:6px;letter-spacing:0.1px;}
+.tab-btn:hover{color:var(--text);}
+.tab-btn.active{color:var(--text);border-bottom-color:var(--text);}
+.tab-icon{font-size:12px;}
+.content{flex:1;overflow-y:auto;padding:22px 24px;}
+.panel{display:none;}
+.panel.active{display:block;}
+
+/* ─── ENCABEZADOS DE PÁGINA ─── */
+.page-header{margin-bottom:20px;}
+.page-header h2{font-family:'Lora',serif;font-size:21px;font-weight:500;letter-spacing:-0.1px;margin-bottom:3px;color:var(--text);}
+.page-header p{font-size:12px;color:var(--text-muted);line-height:1.55;}
+.page-header-row{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;flex-wrap:wrap;}
+.page-header-actions{display:flex;gap:6px;flex-shrink:0;margin-top:2px;flex-wrap:wrap;}
+
+/* ─── BARRA DE PROGRESO ─── */
+.progress-bar-wrap{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:12px 16px;display:flex;align-items:center;gap:14px;margin-bottom:18px;box-shadow:var(--shadow);}
+.prog-label{font-size:11px;color:var(--text-muted);flex-shrink:0;font-weight:500;}
+.prog-track{flex:1;height:4px;background:var(--surface3);border-radius:2px;overflow:hidden;}
+.prog-fill{height:100%;background:linear-gradient(90deg,var(--low),var(--accent));border-radius:2px;transition:width .4s ease;}
+.prog-pct{font-family:'IBM Plex Mono',monospace;font-size:11px;color:var(--accent);flex-shrink:0;font-weight:500;}
+
+/* ─── TARJETAS DE DOMINIO (EVALUACIÓN) ─── */
+.domains-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:20px;}
+.domain-card{background:var(--surface);border:1px solid var(--border);border-radius:10px;overflow:hidden;box-shadow:var(--shadow);}
+.domain-card.rob-low{border-left:3px solid var(--low);}
+.domain-card.rob-high{border-left:3px solid var(--high);}
+.domain-card.rob-unclear{border-left:3px solid var(--unclear);}
+.dc-header{padding:12px 14px;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid var(--border);cursor:pointer;transition:background .12s;user-select:none;}
+.dc-header:hover{background:var(--surface2);}
+.dc-title-row{display:flex;align-items:center;gap:9px;min-width:0;}
+.dc-num{width:21px;height:21px;border-radius:5px;background:var(--surface3);border:1px solid var(--border2);font-family:'IBM Plex Mono',monospace;font-size:10px;font-weight:500;display:flex;align-items:center;justify-content:center;color:var(--text-muted);flex-shrink:0;}
+.dc-name{font-size:13px;font-weight:700;letter-spacing:-0.1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.dc-chevron{font-size:10px;color:var(--border2);transition:transform .2s;margin-right:4px;flex-shrink:0;}
+.dc-chevron.open{transform:rotate(90deg);}
+.dc-badge{padding:3px 9px;border-radius:20px;font-size:10px;font-weight:700;font-family:'IBM Plex Mono',monospace;flex-shrink:0;letter-spacing:0.3px;}
+.badge-low{background:var(--low-bg);color:var(--low);border:1px solid var(--low-border);}
+.badge-high{background:var(--high-bg);color:var(--high);border:1px solid var(--high-border);}
+.badge-unclear{background:var(--unclear-bg);color:var(--unclear);border:1px solid var(--unclear-border);}
+.badge-na{background:var(--na-bg);color:var(--na);border:1px solid transparent;}
+.dc-body{padding:14px;}
+.dc-body.collapsed{display:none;}
+.sec-label{font-size:9px;font-weight:700;text-transform:uppercase;letter-spacing:1.4px;color:var(--text-muted);margin-bottom:10px;margin-top:2px;}
+.q-row{display:flex;align-items:flex-start;gap:10px;padding:8px 0;border-bottom:1px solid var(--surface3);}
+.q-row:last-of-type{border-bottom:none;}
+.q-text{flex:1;font-size:12px;line-height:1.55;color:var(--text-dim);}
+.q-num{font-family:'IBM Plex Mono',monospace;font-size:9px;color:var(--text-muted);flex-shrink:0;margin-top:2px;min-width:20px;}
+.ans-group{display:flex;gap:3px;flex-shrink:0;}
+.ans-btn{padding:4px 8px;border-radius:5px;font-size:10px;font-weight:700;cursor:pointer;border:1px solid var(--border);background:var(--surface2);color:var(--text-muted);transition:all .12s;font-family:'IBM Plex Mono',monospace;}
+.ans-btn:hover{border-color:var(--border2);color:var(--text);background:var(--surface3);}
+.ans-btn.sel-yes{background:var(--low-bg);color:var(--low);border-color:var(--low-border);}
+.ans-btn.sel-no{background:var(--high-bg);color:var(--high);border-color:var(--high-border);}
+.ans-btn.sel-unclear{background:var(--unclear-bg);color:var(--unclear);border-color:var(--unclear-border);}
+.divider{height:1px;background:var(--surface3);margin:12px 0;}
+.rob-row{display:flex;align-items:center;justify-content:space-between;padding:5px 0;}
+.rob-lbl{font-size:11px;font-weight:600;color:var(--text-muted);}
+.rob-opts{display:flex;gap:5px;}
+.rob-btn{padding:5px 11px;border-radius:6px;font-size:10px;font-weight:700;cursor:pointer;border:1px solid var(--border);background:var(--surface2);color:var(--text-muted);transition:all .12s;font-family:'IBM Plex Mono',monospace;letter-spacing:0.2px;}
+.rob-btn:hover{border-color:var(--border2);background:var(--surface3);}
+.rob-btn.sel-low{background:var(--low-bg);color:var(--low);border-color:var(--low-border);}
+.rob-btn.sel-high{background:var(--high-bg);color:var(--high);border-color:var(--high-border);}
+.rob-btn.sel-unclear{background:var(--unclear-bg);color:var(--unclear);border-color:var(--unclear-border);}
+.auto-tag{font-size:8px;background:rgba(37,99,235,0.08);color:var(--accent);border:1px solid rgba(37,99,235,0.22);padding:1px 5px;border-radius:3px;font-family:'IBM Plex Mono',monospace;font-weight:700;margin-left:5px;vertical-align:middle;}
+.notes-area{width:100%;background:var(--surface2);border:1px solid var(--border);border-radius:7px;padding:10px 12px;color:var(--text);font-family:'Plus Jakarta Sans',sans-serif;font-size:12px;line-height:1.5;resize:vertical;min-height:64px;margin-top:8px;outline:none;transition:border-color .15s;}
+.notes-area:focus{border-color:var(--accent);}
+.notes-area::placeholder{color:var(--text-muted);}
+.meta-line{font-size:11.5px;color:var(--text-muted);margin-top:2px;line-height:1.5;}
+.meta-line a{color:var(--accent);text-decoration:none;}
+.meta-line a:hover{text-decoration:underline;}
+
+/* ─── EDITOR DE DOMINIOS Y PREGUNTAS ─── */
+.deditor-card{background:var(--surface);border:1px solid var(--border);border-radius:10px;margin-bottom:14px;overflow:hidden;box-shadow:var(--shadow);}
+.deditor-head{display:flex;align-items:center;gap:10px;padding:12px 14px;border-bottom:1px solid var(--border);background:var(--surface2);flex-wrap:wrap;}
+.deditor-num{width:24px;height:24px;border-radius:6px;background:var(--text);color:var(--surface);font-family:'IBM Plex Mono',monospace;font-size:11px;display:flex;align-items:center;justify-content:center;flex-shrink:0;}
+.deditor-name-input{flex:1;min-width:140px;background:var(--surface);border:1px solid var(--border);border-radius:6px;padding:7px 10px;font-family:'Lora',serif;font-size:14px;font-weight:500;color:var(--text);outline:none;}
+.deditor-name-input:focus{border-color:var(--accent);}
+.deditor-app-toggle{display:flex;align-items:center;gap:6px;font-size:11px;color:var(--text-muted);white-space:nowrap;font-weight:600;}
+.deditor-body{padding:12px 14px;}
+.deditor-q-row{display:flex;align-items:flex-start;gap:8px;margin-bottom:8px;}
+.deditor-q-num{font-family:'IBM Plex Mono',monospace;font-size:10px;color:var(--text-muted);margin-top:9px;flex-shrink:0;min-width:16px;}
+.deditor-q-input{flex:1;background:var(--surface2);border:1px solid var(--border);border-radius:6px;padding:7px 10px;font-size:12px;color:var(--text);font-family:'Plus Jakarta Sans',sans-serif;resize:vertical;min-height:34px;outline:none;}
+.deditor-q-input:focus{border-color:var(--accent);}
+.deditor-q-del{flex-shrink:0;width:28px;height:28px;border-radius:6px;border:1px solid var(--border);background:var(--surface2);color:var(--text-muted);cursor:pointer;}
+.deditor-q-del:hover{background:var(--high-bg);color:var(--high);border-color:var(--high-border);}
+
+/* ─── TARJETAS Y TABLAS ─── */
+.card{background:var(--surface);border:1px solid var(--border);border-radius:10px;overflow:hidden;box-shadow:var(--shadow);}
+.card-header{padding:14px 18px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;}
+.card-title{font-family:'Lora',serif;font-size:15px;font-weight:500;}
+.card-actions{display:flex;gap:6px;}
+
+.table-wrap{overflow-x:auto;}
+table{width:100%;border-collapse:collapse;font-size:12px;}
+th{padding:9px 12px;text-align:center;font-size:9px;font-weight:700;text-transform:uppercase;letter-spacing:1px;color:var(--text-muted);border-bottom:1px solid var(--border);background:var(--surface2);white-space:nowrap;}
+th.th-left{text-align:left;}
+td{padding:9px 12px;border-bottom:1px solid var(--surface3);text-align:center;}
+tr:last-child td{border-bottom:none;}
+tr:hover td{background:rgba(244,241,236,0.5);}
+td.td-study{text-align:left;font-weight:600;font-size:12.5px;white-space:nowrap;cursor:pointer;}
+td.td-study:hover{color:var(--accent);}
+td.td-year{font-family:'IBM Plex Mono',monospace;font-size:10px;color:var(--text-muted);}
+td.td-ref{font-family:'IBM Plex Mono',monospace;font-size:10px;color:var(--accent);}
+.tcell{display:inline-flex;align-items:center;justify-content:center;width:68px;padding:4px;border-radius:4px;font-size:9.5px;font-weight:700;font-family:'IBM Plex Mono',monospace;letter-spacing:0.4px;}
+.tcell.low{background:var(--low-bg);color:var(--low);border:1px solid var(--low-border);}
+.tcell.high{background:var(--high-bg);color:var(--high);border:1px solid var(--high-border);}
+.tcell.unclear{background:var(--unclear-bg);color:var(--unclear);border:1px solid var(--unclear-border);}
+.tcell.na{background:var(--na-bg);color:var(--na);border:1px solid transparent;}
+
+/* ─── LEYENDA ─── */
+.legend{display:flex;gap:14px;padding:11px 16px;background:var(--surface2);border-top:1px solid var(--border);flex-wrap:wrap;}
+.legend-item{display:flex;align-items:center;gap:5px;font-size:10px;color:var(--text-muted);}
+.ldot{width:7px;height:7px;border-radius:2px;}
+
+/* ─── GRÁFICO DE SEMÁFORO (TRAFFIC LIGHT) ─── */
+.tl-circle{width:34px;height:34px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:800;transition:transform .15s;cursor:default;flex-shrink:0;}
+.tl-circle:hover{transform:scale(1.1);}
+.tl-circle.low{background:#16a34a;color:#fff;}
+.tl-circle.high{background:#dc2626;color:#fff;}
+.tl-circle.unclear{background:#d97706;color:#fff;}
+.tl-circle.na{background:var(--surface3);border:1px solid var(--border2);color:var(--text-muted);}
+
+/* ─── GRÁFICOS DE BARRAS ─── */
+.bar-chart-wrap{padding:16px 18px 10px;}
+.bar-row{display:flex;align-items:center;gap:10px;margin-bottom:10px;}
+.bar-domain-label{width:148px;text-align:right;font-size:11px;font-weight:600;color:var(--text-dim);flex-shrink:0;line-height:1.3;}
+.bar-track{flex:1;height:24px;display:flex;border-radius:4px;overflow:hidden;border:1px solid var(--border);}
+.bar-seg{display:flex;align-items:center;justify-content:center;overflow:hidden;}
+.bar-seg.high{background:#dc2626;}
+.bar-seg.unclear{background:#d97706;}
+.bar-seg.low{background:#16a34a;}
+.bar-seg.na{background:var(--surface3);}
+.bar-seg-pct{font-size:9px;font-weight:700;color:#fff;white-space:nowrap;}
+.bar-n{width:34px;font-family:'IBM Plex Mono',monospace;font-size:10px;color:var(--text-muted);text-align:right;flex-shrink:0;}
+
+/* ─── ESTADÍSTICAS ─── */
+.stats-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:20px;}
+.stat-card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:18px;display:flex;flex-direction:column;gap:4px;box-shadow:var(--shadow);}
+.stat-val{font-family:'Lora',serif;font-size:34px;font-weight:500;line-height:1;color:var(--text);}
+.stat-label{font-size:11px;color:var(--text-muted);font-weight:600;margin-top:2px;}
+.stat-sub{font-size:10px;color:var(--text-muted);font-family:'IBM Plex Mono',monospace;margin-top:2px;}
+.domain-stats-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px;}
+.domain-stat-card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:16px;box-shadow:var(--shadow);}
+.ds-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;}
+.ds-name{font-size:13px;font-weight:700;}
+.ds-total{font-family:'IBM Plex Mono',monospace;font-size:10px;color:var(--text-muted);}
+.ds-bar-row{display:flex;align-items:center;gap:10px;margin-bottom:7px;}
+.ds-bar-label{font-size:10px;color:var(--text-muted);width:76px;flex-shrink:0;}
+.ds-bar-track{flex:1;height:8px;background:var(--surface3);border-radius:4px;overflow:hidden;}
+.ds-bar-fill{height:100%;border-radius:4px;transition:width .5s ease;}
+.ds-bar-fill.low{background:#16a34a;}
+.ds-bar-fill.high{background:#dc2626;}
+.ds-bar-fill.unclear{background:#d97706;}
+.ds-bar-fill.na{background:var(--border2);}
+.ds-bar-count{font-family:'IBM Plex Mono',monospace;font-size:10px;color:var(--text-muted);width:24px;text-align:right;flex-shrink:0;}
+
+/* ─── GUÍA ─── */
+.guide-section{background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:22px;margin-bottom:14px;box-shadow:var(--shadow);}
+.guide-section h3{font-family:'Lora',serif;font-size:16px;font-weight:500;margin-bottom:10px;padding-bottom:10px;border-bottom:1px solid var(--border);color:var(--text);}
+.guide-section p{font-size:12.5px;color:var(--text-dim);line-height:1.75;margin-bottom:10px;}
+.guide-section p:last-child{margin-bottom:0;}
+.guide-table{width:100%;border-collapse:collapse;font-size:12px;margin-top:10px;}
+.guide-table th{text-align:left;padding:8px 10px;background:var(--surface2);font-size:10px;border:1px solid var(--border);color:var(--text-muted);}
+.guide-table td{padding:8px 10px;border:1px solid var(--border);vertical-align:top;color:var(--text-dim);}
+.guide-table tr:hover td{background:var(--surface2);}
+
+/* ─── MODALES ─── */
+.modal-overlay{display:none;position:fixed;inset:0;background:rgba(26,23,18,0.55);z-index:200;align-items:center;justify-content:center;backdrop-filter:blur(2px);}
+.modal-overlay.open{display:flex;}
+.modal{background:var(--surface);border:1px solid var(--border2);border-radius:14px;width:520px;max-width:95vw;max-height:88vh;overflow-y:auto;box-shadow:0 24px 60px rgba(26,23,18,0.2);}
+.modal-header{padding:18px 22px 15px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;background:var(--surface);z-index:1;}
+.modal-header h3{font-family:'Lora',serif;font-size:17px;font-weight:500;}
+.modal-x{width:26px;height:26px;border-radius:5px;background:transparent;border:none;color:var(--text-muted);font-size:15px;cursor:pointer;display:flex;align-items:center;justify-content:center;transition:all .12s;}
+.modal-x:hover{background:var(--high-bg);color:var(--high);}
+.modal-x:disabled{opacity:.25;cursor:not-allowed;}
+.modal-body{padding:18px 22px;}
+.modal-footer{padding:14px 22px;border-top:1px solid var(--border);display:flex;gap:8px;justify-content:flex-end;position:sticky;bottom:0;background:var(--surface);}
+.form-row{margin-bottom:14px;}
+.form-label{font-size:10.5px;font-weight:700;text-transform:uppercase;letter-spacing:0.9px;color:var(--text-muted);display:block;margin-bottom:5px;}
+.form-input{width:100%;background:var(--surface2);border:1px solid var(--border);border-radius:7px;padding:9px 12px;color:var(--text);font-family:'Plus Jakarta Sans',sans-serif;font-size:13px;outline:none;transition:border-color .15s;}
+.form-input:focus{border-color:var(--accent);}
+select.form-input{cursor:pointer;}
+.form-row-split{display:flex;gap:10px;}
+.form-row-split .form-row{flex:1;}
+.step-num{display:inline-flex;align-items:center;justify-content:center;width:20px;height:20px;border-radius:50%;background:var(--text);color:var(--surface);font-size:10px;font-weight:700;font-family:'IBM Plex Mono',monospace;flex-shrink:0;}
+.step-row{display:flex;align-items:flex-start;gap:8px;margin-bottom:12px;}
+.step-row h4{font-size:12.5px;font-weight:700;margin-bottom:4px;}
+.step-row p{font-size:11.5px;color:var(--text-muted);line-height:1.6;}
+.csv-sample{background:var(--bg);border:1px solid var(--border);border-radius:7px;padding:10px 12px;font-family:'IBM Plex Mono',monospace;font-size:10px;color:var(--text-muted);overflow-x:auto;white-space:pre;line-height:1.7;max-height:110px;overflow-y:auto;margin-top:8px;}
+.upload-zone{border:2px dashed var(--border2);border-radius:9px;padding:26px;text-align:center;cursor:pointer;transition:all .2s;position:relative;margin-top:8px;}
+.upload-zone:hover,.upload-zone.drag-over{border-color:var(--accent);background:var(--accent-bg);}
+.upload-zone input[type=file]{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%;height:100%;}
+.upload-zone .uz-icon{font-size:26px;margin-bottom:7px;}
+.upload-zone p{font-size:12.5px;color:var(--text-muted);margin:0;}
+.upload-zone .uz-hint{font-size:10.5px;color:var(--border2);margin-top:3px;}
+.import-preview{background:var(--surface2);border:1px solid var(--low-border);border-radius:8px;padding:11px 13px;font-size:12px;display:none;margin-top:10px;}
+.ip-title{font-weight:700;color:var(--low);margin-bottom:7px;display:flex;align-items:center;gap:5px;}
+.ip-row{padding:4px 0;border-bottom:1px solid var(--border);display:flex;gap:10px;font-size:11px;color:var(--text-muted);}
+.ip-row:last-child{border-bottom:none;}
+.ip-name{font-weight:600;color:var(--text);flex:1;}
+.import-err{background:var(--high-bg);border:1px solid var(--high-border);border-radius:7px;padding:9px 13px;font-size:11.5px;color:var(--high);display:none;margin-top:8px;}
+.modal-tabs{display:flex;gap:4px;background:var(--surface2);border-radius:8px;padding:3px;margin-bottom:16px;}
+.modal-tab-btn{flex:1;text-align:center;padding:7px 8px;border-radius:6px;font-size:11.5px;font-weight:700;cursor:pointer;color:var(--text-muted);transition:all .12s;}
+.modal-tab-btn.active{background:var(--surface);color:var(--text);box-shadow:0 1px 3px rgba(26,23,18,0.1);}
+.modal-tab-panel{display:none;}
+.modal-tab-panel.active{display:block;}
+
+/* ─── NOTIFICACIONES (TOAST) ─── */
+.toast-container{position:fixed;bottom:20px;right:20px;z-index:9999;display:flex;flex-direction:column;gap:8px;pointer-events:none;}
+.toast{background:var(--surface);border:1px solid var(--border2);border-radius:9px;padding:11px 15px;font-size:12.5px;font-weight:600;box-shadow:0 4px 20px rgba(26,23,18,0.15);pointer-events:all;display:flex;align-items:center;gap:8px;animation:slideIn .25s ease;max-width:340px;color:var(--text);}
+.toast.success{border-color:var(--low-border);color:var(--low);}
+.toast.error{border-color:var(--high-border);color:var(--high);}
+.toast.info{border-color:rgba(37,99,235,.25);color:var(--accent);}
+@keyframes slideIn{from{transform:translateX(20px);opacity:0;}to{transform:none;opacity:1;}}
+@keyframes slideOut{from{transform:none;opacity:1;}to{transform:translateX(20px);opacity:0;}}
+.toast.out{animation:slideOut .2s ease forwards;}
+
+/* ─── ESTADOS VACÍOS Y ELEMENTOS VARIOS ─── */
+.empty{text-align:center;padding:60px 24px;color:var(--text-muted);}
+.empty-icon{font-size:36px;opacity:.25;margin-bottom:14px;}
+.empty h3{font-family:'Lora',serif;font-size:18px;font-weight:500;margin-bottom:6px;color:var(--text);}
+.empty p{font-size:12.5px;line-height:1.6;}
+
+::-webkit-scrollbar{width:5px;height:5px;}
+::-webkit-scrollbar-track{background:transparent;}
+::-webkit-scrollbar-thumb{background:var(--border2);border-radius:3px;}
+::-webkit-scrollbar-thumb:hover{background:var(--text-muted);}
+.chip{display:inline-flex;align-items:center;gap:4px;padding:2px 8px;border-radius:20px;font-size:10px;font-weight:700;font-family:'IBM Plex Mono',monospace;}
+.chip.low{background:var(--low-bg);color:var(--low);}
+.chip.high{background:var(--high-bg);color:var(--high);}
+.chip.unclear{background:var(--unclear-bg);color:var(--unclear);}
+.chip.na{background:var(--na-bg);color:var(--na);}
+.info-box{background:rgba(37,99,235,0.05);border:1px solid rgba(37,99,235,.18);border-radius:8px;padding:11px 14px;font-size:12px;color:var(--text-dim);line-height:1.6;margin-bottom:14px;}
+.info-box strong{color:var(--accent);}
+.chart-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:14px;}
+
+/* ─── IMPRESIÓN ─── */
+@media print{
+  body{background:#fff;color:#000;font-family:Georgia,serif;}
+  .topbar,.sidebar,.tabs,.modal-overlay,.toast-container,.btn,.page-header-actions{display:none!important;}
+  .layout{display:block;}
+  .main{overflow:visible;}
+  .content{padding:0;overflow:visible;}
+  .panel{display:block!important;}
+  .card,.domain-card{break-inside:avoid;border:1px solid #ddd!important;background:#fff!important;}
+  .tcell.low{background:#d4edda!important;color:#155724!important;border-color:#c3e6cb!important;}
+  .tcell.high{background:#f8d7da!important;color:#721c24!important;border-color:#f5c6cb!important;}
+  .tcell.unclear{background:#fff3cd!important;color:#856404!important;border-color:#ffeaa7!important;}
+}
+
+:root{--unclear:#b88a00;--unclear-bg:rgba(245,197,24,.22);--unclear-border:rgba(184,138,0,.5)}
+.ans-btn.sel-yes,.rob-btn.sel-low,.badge-low{background:#16a34a;color:#fff;border-color:#16a34a}
+.ans-btn.sel-no,.rob-btn.sel-high,.badge-high{background:#dc2626;color:#fff;border-color:#dc2626}
+.ans-btn.sel-unclear,.rob-btn.sel-unclear,.badge-unclear{background:#f5c518;color:#2b2200;border-color:#d9a800}
+.sdot.low{background:#16a34a}.sdot.high{background:#dc2626}.sdot.unclear{background:#f5c518}
+.tcell.low{background:#16a34a;color:#fff}.tcell.high{background:#dc2626;color:#fff}.tcell.unclear{background:#f5c518;color:#2b2200}
+.rob-result{display:inline-block;min-width:96px;text-align:center;padding:5px 14px;border-radius:6px;font-size:11px;font-weight:700}
+.rob-result.low{background:#16a34a;color:#fff}.rob-result.high{background:#dc2626;color:#fff}.rob-result.unclear{background:#f5c518;color:#2b2200}.rob-result.na{background:var(--surface3);color:var(--text-muted)}
+.ds-bar-fill.unclear{background:#f5c518}
+.prompts{font-size:11px;color:var(--text-muted);line-height:1.5;padding-left:16px;margin:2px 0 6px}
+.ans-legend{font-size:10.5px;color:var(--text-muted);margin-top:8px}
+.modal{width:min(560px,95vw)!important}.modal *{min-width:0;overflow-wrap:anywhere}.modal-body{overflow-x:hidden}
+.csv-sample{white-space:pre-wrap!important;word-break:break-all;overflow-x:hidden}.step-row>div{min-width:0;flex:1}
+svg{max-width:100%;height:auto}
+.info-prompt{margin-bottom:10px}.info-lbl{font-size:11.5px;color:var(--text-dim);display:block;margin-bottom:3px;line-height:1.45}.info-ta{min-height:44px;margin-top:0}
+.scale-row{display:flex;gap:8px;margin-bottom:8px;align-items:center;flex-wrap:wrap}
+.scale-head{margin-bottom:4px}.scale-head span{font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.9px;color:var(--text-muted)}
+.deditor-card+.deditor-card{margin-top:12px}
+.app-head{font-weight:700;font-size:13px;margin:18px 0 8px}
+.auto-tag.manual{background:#fff1e6;color:#9a3412;border-color:#fdba74}
+.ov-toggle{display:flex;align-items:center;gap:7px;font-size:11.5px;font-weight:600;color:var(--text-muted);margin:6px 0 8px;cursor:pointer;width:max-content;max-width:100%}
+.ov-auto{font-size:11px;color:var(--text-muted);margin:-4px 0 10px}
+.ov-warn{font-size:11px;font-weight:600;color:var(--high);background:var(--high-bg);border:1px solid var(--high-border);border-radius:6px;padding:6px 9px;margin-top:6px}
+.tcell .ov-mark{margin-left:2px}
+/* ─── ESTIMATE CONTROLS (QUADAS-3 MULTI-ESTIMATE) ─── */
+.est-bar{display:flex;align-items:center;gap:10px;margin-bottom:14px;padding:10px 14px;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);box-shadow:var(--shadow);flex-wrap:wrap}
+.est-tabs{display:flex;gap:3px;margin:8px 0;background:var(--surface2);border-radius:7px;padding:3px}
+.est-tab{padding:5px 12px;border-radius:5px;font-size:10.5px;font-weight:700;cursor:pointer;color:var(--text-muted);transition:all .12s;font-family:'IBM Plex Mono',monospace}
+.est-tab:hover{color:var(--text)}
+.est-tab.active{background:var(--surface);color:var(--accent);box-shadow:0 1px 3px rgba(26,23,18,0.1)}
+.est-summary{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+.est-summary-col{flex:1;min-width:80px;padding:8px;background:var(--surface2);border-radius:6px;border:1px solid var(--border);text-align:center}
+.est-summary-col .est-label{font-size:9px;font-weight:700;color:var(--accent);margin-bottom:4px;font-family:'IBM Plex Mono',monospace}
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <div class="brand">
+    <img class="brand-logo" src="logoQUADAS.png" alt="QUADAS">
+    <span class="brand-name">QUADAS</span><span class="brand-ver" id="appVer">v6.4</span>
+    <button class="project-badge" id="projectBadge" onclick="openProjectModal(false)" title="Workspace settings"><span id="projectNameLabel">No workspace</span></button>
+  </div>
+  <div class="topbar-right">
+    <button class="btn btn-ghost btn-sm" onclick="openGuide()">Guide</button>
+    <button class="btn btn-sm" onclick="downloadTemplate()">↓ CSV Template</button>
+    <button class="btn btn-sm" onclick="exportCSV()">↓ CSV</button>
+    <button class="btn btn-sm" onclick="exportExcel()">↓ Excel</button>
+    <button class="btn btn-sm" onclick="printReport()">Print</button>
+    <button class="btn btn-primary btn-sm" onclick="openAddStudy()">+ New Article</button>
+  </div>
+</div>
+<div class="layout">
+  <div class="sidebar">
+    <div class="sb-header"><div class="sb-title">Reviews</div>
+      <div class="sb-actions"><button class="btn btn-primary btn-sm" onclick="openGroupModal(false)">+ New Review</button></div></div>
+    <div class="groups-scroll" id="groupsList"></div>
+    <div class="sb-header" style="border-top:1px solid var(--border)"><div class="sb-title" id="studiesSectionTitle">Articles</div>
+      <div class="sb-actions"><button class="btn btn-green btn-sm" onclick="openImport()">↑ Import CSV</button><button class="btn btn-primary btn-sm" onclick="openAddStudy()">+ New</button></div></div>
+    <div class="studies-scroll" id="studiesList"></div>
+    <div class="sb-footer"><div class="sb-storage" id="storageInfo"><div class="storage-dot"></div><span>Auto-saved</span></div></div>
+  </div>
+  <div class="main">
+    <div class="tabs">
+      <div class="tab-btn active" onclick="switchTab('eval',this)" data-tab="eval">Evaluation</div>
+      <div class="tab-btn" onclick="switchTab('domains',this)" data-tab="domains">Domains &amp; Questions</div>
+      <div class="tab-btn" onclick="switchTab('chart',this)" data-tab="chart">Charts</div>
+      <div class="tab-btn" onclick="switchTab('summary',this)" data-tab="summary">Summary Table</div>
+      <div class="tab-btn" onclick="switchTab('stats',this)" data-tab="stats">Statistics</div>
+      <div class="tab-btn" onclick="switchTab('guide',this)" data-tab="guide">QUADAS Guide</div>
+    </div>
+    <div class="content">
+      <div class="panel active" id="panel-eval">
+        <div class="page-header-row"><div class="page-header"><h2 id="evalTitle">Study Evaluation</h2><p id="evalMeta">Select an article from the left panel</p></div><div class="page-header-actions" id="evalActions"></div></div>
+        <div class="progress-bar-wrap"><span class="prog-label">Questions answered</span><div class="prog-track"><div class="prog-fill" id="progFill" style="width:0%"></div></div><span class="prog-pct" id="progPct">0%</span></div>
+        <div class="domains-grid" id="domainsGrid"></div>
+      </div>
+      <div class="panel" id="panel-domains">
+        <div class="page-header-row"><div class="page-header"><h2>Domains &amp; Signaling Questions</h2><p id="domainsGroupLabel">Select or create a review first.</p></div>
+          <div class="page-header-actions">
+            <button class="btn btn-sm" onclick="downloadDomainConfig()">↓ Config CSV</button>
+            <button class="btn btn-sm btn-green" onclick="document.getElementById('domainConfigInput').click()">↑ Load Config CSV</button>
+            <input type="file" id="domainConfigInput" accept=".csv" style="display:none" onchange="handleDomainConfigUpload(event)">
+            <button class="btn btn-primary btn-sm" onclick="addDomain()">+ Add Domain</button></div></div>
+        <div class="info-box"><strong>Note:</strong> Risk of bias is calculated automatically from the signaling questions (worst answer wins), unless the reviewer turns on <strong>Manual override of Risk of bias</strong> for a domain in the Evaluation tab. Applicability is judged manually. QUADAS-2 and QUADAS-3 domains cannot be deleted, only their questions.</div>
+        <div id="domainsEditorList"></div>
+      </div>
+      <div class="panel" id="panel-chart">
+        <div class="page-header"><h2>Summary Charts</h2><p>Traffic light plot and summary bar charts, updated automatically with each evaluation</p></div>
+        <div class="card" style="margin-bottom:14px">
+          <div class="card-header"><span class="card-title">Traffic Light Plot</span><div class="card-actions"><label class="btn btn-sm" id="ratToggleWrap" style="gap:6px;display:none"><input type="checkbox" id="ratToggle" checked onchange="toggleRat(this.checked)"> Show rationale</label><button class="btn btn-sm" onclick="downloadChartSVG()">↓ SVG</button><button class="btn btn-sm" onclick="downloadChartPNG()">↓ PNG</button></div></div>
+          <div id="chartWrap" style="overflow-x:auto;padding:14px 16px 8px"></div>
+        </div>
+        <div class="chart-grid">
+          <div class="card"><div class="card-header"><span class="card-title">Risk of Bias Summary</span><div class="card-actions"><button class="btn btn-sm" onclick="downloadBarChart('rob','svg')">↓ SVG</button><button class="btn btn-sm" onclick="downloadBarChart('rob','png')">↓ PNG</button></div></div><div class="bar-chart-wrap" id="robBarChart"></div></div>
+          <div class="card"><div class="card-header"><span class="card-title">Applicability Concerns Summary</span><div class="card-actions"><button class="btn btn-sm" onclick="downloadBarChart('app','svg')">↓ SVG</button><button class="btn btn-sm" onclick="downloadBarChart('app','png')">↓ PNG</button></div></div><div class="bar-chart-wrap" id="appBarChart"></div></div>
+        </div>
+      </div>
+      <div class="panel" id="panel-summary">
+        <div class="page-header-row"><div class="page-header"><h2>Risk of Bias Table</h2><p>Evaluation summary by domain for all articles in the current review</p></div>
+          <div class="page-header-actions"><button class="btn btn-sm" onclick="exportCSV()">↓ CSV</button><button class="btn btn-sm" onclick="exportExcel()">↓ Excel</button></div></div>
+        <div class="card"><div class="card-header"><span class="card-title">Domain Summary</span><div class="card-actions" id="summaryCount"></div></div>
+          <div class="table-wrap"><table id="summaryTable"><thead id="summaryHead"></thead><tbody id="summaryBody"></tbody></table></div>
+          <div class="legend"><div class="legend-item"><div class="ldot" style="background:#16a34a"></div>Low risk</div><div class="legend-item"><div class="ldot" style="background:#dc2626"></div>High risk</div><div class="legend-item"><div class="ldot" style="background:#f5c518"></div>Unclear (II in QUADAS-3)</div><div class="legend-item"><div class="ldot" style="background:var(--na)"></div>Not evaluated</div><div class="legend-item"><strong>*</strong>&nbsp;Risk of bias set by manual override</div></div></div>
+      </div>
+      <div class="panel" id="panel-stats"><div class="page-header"><h2>Review Statistics</h2><p>Distribution of risk of bias and applicability concerns by domain</p></div><div class="stats-grid" id="statsCards"></div><div class="domain-stats-grid" id="domainStats"></div></div>
+      <div class="panel" id="panel-guide">
+        <div class="page-header"><h2>QUADAS Guide &amp; Workflow</h2><p>Tool for assessing the methodological quality of diagnostic test accuracy studies</p></div>
+        <div class="guide-section"><h3>Reviews</h3><p>A workspace can hold several reviews. Each review is an independent set of articles assessed with one framework: QUADAS-2, QUADAS-3 or a custom one. Its domains and questions are edited independently, and templates, imports and exports apply to the active review.</p></div>
+        <div class="guide-section"><h3>QUADAS-2</h3><p>Four domains: Patient Selection, Index Test, Reference Standard, and Flow and Timing (with its four official signaling questions, including "Did patients receive the same reference standard?"). The first three also have an applicability judgment. Signaling questions are answered Yes, No or Unclear.</p></div>
+        <div class="guide-section"><h3>QUADAS-3</h3><p>Four domains: Participants, Index Test, Target Condition and Analysis. Applicability concerns relate to the systematic review synthesis question and apply to the first three domains. Signaling questions are answered Y (yes), PY (probably yes), N (no), PN (probably no), NI (no information) or II (insufficient information). Each domain has description boxes for the information to record, and each study also has an overall rationale.</p><p><strong>Multiple estimates.</strong> QUADAS-3 evaluates at the level of individual estimates (pairs of sensitivity and specificity), not at the study level. A study can report one or more estimates (e.g. different thresholds, index tests, or reference standards). The official template provides 3 estimate columns by default. Set the number of estimates per study in the evaluation panel; each domain shows tabs to switch between estimates. Risk of bias and applicability are judged per estimate; the combined value (worst across estimates) is shown in the domain header and used for the overall judgment and bar charts. The traffic light plot and summary table show per-estimate columns.</p></div>
+        <div class="guide-section"><h3>Custom</h3><p>A blank framework that you define yourself in the Domains &amp; Signaling Questions tab. Choose the default answers (Yes / No / Unclear, or Y / PY / N / PN / NI / II) or write your own answer options and mark each one as green (low risk), red (high risk) or yellow (unclear). Each domain has a free-text description box. You can also enable an <strong>overall rationale</strong>: a Rationale box at the end of each article, a rationale column in the CSV and a Rationale column in the traffic light plot, which can be hidden before exporting with the "Show rationale" box.</p></div>
+        <div class="guide-section"><h3>How risk of bias is calculated</h3>
+          <table class="guide-table"><thead><tr><th>Judgment</th><th>Rule (worst answer wins)</th></tr></thead><tbody>
+          <tr><td><span class="chip low">Low</span></td><td>All questions answered Yes (QUADAS-3: Y or PY).</td></tr>
+          <tr><td><span class="chip high">High</span></td><td>At least one question answered No (QUADAS-3: N or PN).</td></tr>
+          <tr><td><span class="chip unclear">Unclear / II</span></td><td>No "No" answers, but at least one Unclear (QUADAS-3: NI or II).</td></tr></tbody></table>
+          <p style="margin-top:10px">Overall judgment: all Low gives Low; any High gives High; otherwise Unclear.</p>
+          <p><strong>Manual override.</strong> In any framework the reviewer can tick <em>Manual override of Risk of bias</em> in a domain and choose Low, High or Unclear (II in QUADAS-3) by hand. The domain indicator changes from <span class="auto-tag" style="margin:0">AUTO</span> to <span class="auto-tag manual" style="margin:0">MANUAL</span>, the line under the box changes from "Automatic judgement from the signaling questions" to "Manual judgement from the reviewer" (the automatic value stays in brackets for reference), and the overall judgment uses the manual value. To keep the assessment auditable, every override must be justified in the domain's justification box (a warning is shown while it is empty), and it is recorded in the exports: <code>d_N_rob</code> and <code>d_N_rob_override</code> in the CSV, "(manual)" in Excel and an asterisk in the summary table. Untick the box to return to the automatic judgment.</p></div>
+        <div class="guide-section"><h3>Workflow</h3><p>1. Name the workspace. 2. Create a review (+ New Review). 3. Optionally edit its questions. 4. Add articles or import a CSV. 5. Answer the signaling questions. 6. Check the Charts tab. 7. Export CSV, Excel, SVG or PNG.</p></div>
+        <div class="guide-section" id="csvGuide"></div>
+        <div class="guide-section"><h3>References</h3><p>Whiting PF, et al. QUADAS-2. Ann Intern Med. 2011;155(8):529-536. doi:10.7326/0003-4819-155-8-201110180-00009</p><p>Whiting PF, et al. QUADAS-3. Ann Intern Med. 2026;179(4):548-555. doi:10.7326/ANNALS-25-02104</p></div>
+      </div>
+    </div></div></div>
+<div class="modal-overlay" id="projectModal"><div class="modal">
+  <div class="modal-header"><h3>Workspace Settings</h3><button class="modal-x" id="projectModalX" onclick="closeProjectModal()">✕</button></div>
+  <div class="modal-body"><div class="info-box" id="projectModalIntro"></div>
+    <div class="form-row"><label class="form-label">Workspace name *</label><input class="form-input" id="projNameInput" placeholder="e.g. Diagnostic accuracy of X for Y"></div>
+    <div class="form-row"><label class="form-label">Creation date</label><input type="date" class="form-input" id="projDateInput"></div>
+    <button class="btn btn-primary btn-block" onclick="saveProjectInfo()">Save and continue</button>
+    <div class="divider" style="margin:18px 0"></div>
+    <button class="btn btn-danger btn-sm" onclick="resetProjectData()">Reset workspace (deletes all reviews and articles)</button></div></div></div>
+<div class="modal-overlay" id="groupModal"><div class="modal">
+  <div class="modal-header"><h3 id="groupModalTitle">New Review</h3><button class="modal-x" id="groupModalX" onclick="closeGroupModal()">✕</button></div>
+  <div class="modal-body"><div class="info-box" id="groupModalIntro"></div>
+    <div class="modal-tabs"><div class="modal-tab-btn active" data-gmtab="new" onclick="switchGroupModalTab('new',this)">New Review</div><div class="modal-tab-btn" data-gmtab="load" onclick="switchGroupModalTab('load',this)">Load Review from CSV</div></div>
+    <div class="modal-tab-panel active" id="gmtab-new">
+      <div class="form-row"><label class="form-label">Review name *</label><input class="form-input" id="groupNameInput" placeholder="e.g. Imaging studies"></div>
+      <div class="form-row"><label class="form-label">QUADAS framework</label><select class="form-input" id="groupFrameworkInput"><option value="QUADAS-2">QUADAS-2 (2011)</option><option value="QUADAS-3">QUADAS-3 (2026)</option><option value="Custom">Custom (blank)</option></select></div>
+      <button class="btn btn-primary btn-block" onclick="saveNewGroup()">Create review</button></div>
+    <div class="modal-tab-panel" id="gmtab-load">
+      <div class="form-row"><label class="form-label">Review name</label><input class="form-input" id="loadGroupNameInput" placeholder="e.g. Imported review"></div>
+      <div class="form-row"><label class="form-label">Framework (used if no config CSV is included)</label><select class="form-input" id="loadGroupFrameworkInput"><option value="QUADAS-2">QUADAS-2 (2011)</option><option value="QUADAS-3">QUADAS-3 (2026)</option><option value="Custom">Custom</option></select></div>
+      <div class="form-row"><label class="form-label">Domain configuration CSV (optional)</label><input type="file" class="form-input" id="groupDomainConfigLoadInput" accept=".csv"></div>
+      <div class="form-row"><label class="form-label">Studies CSV *</label><input type="file" class="form-input" id="groupStudiesLoadInput" accept=".csv"></div>
+      <button class="btn btn-green btn-block" onclick="loadGroupFromFiles()">Load review</button></div></div></div></div>
+<div class="modal-overlay" id="renameGroupModal"><div class="modal" style="width:420px">
+  <div class="modal-header"><h3>Rename Review</h3><button class="modal-x" onclick="closeRenameGroup()">✕</button></div>
+  <div class="modal-body"><div class="form-row"><label class="form-label">Review name *</label><input class="form-input" id="renameGroupInput"></div></div>
+  <div class="modal-footer"><button class="btn" onclick="closeRenameGroup()">Cancel</button><button class="btn btn-primary" onclick="saveRenameGroup()">Save</button></div></div></div>
+<div class="modal-overlay" id="studyModal"><div class="modal">
+  <div class="modal-header"><h3 id="studyModalTitle">New Article</h3><button class="modal-x" onclick="closeStudyModal()">✕</button></div>
+  <div class="modal-body">
+    <div class="form-row"><label class="form-label">Authors *</label><input type="text" class="form-input" id="studyAuthorsInput" placeholder="e.g. Garcia J, Smith A" autocomplete="off"></div>
+    <div class="form-row-split"><div class="form-row"><label class="form-label">Reference no. (optional)</label><input type="text" class="form-input" id="studyRefInput" placeholder="e.g. [1]" autocomplete="off"></div>
+      <div class="form-row"><label class="form-label">Publication year (optional)</label><input type="text" class="form-input" id="studyYearInput" placeholder="2024" maxlength="4" autocomplete="off"></div></div>
+    <div class="form-row"><label class="form-label">Article title (optional)</label><input type="text" class="form-input" id="studyNameInput" placeholder="e.g. Diagnostic accuracy of..." autocomplete="off"></div>
+    <div class="form-row"><label class="form-label">DOI (optional)</label><input type="text" class="form-input" id="studyDoiInput" placeholder="e.g. 10.1000/xyz123" autocomplete="off"></div>
+    <div class="form-row"><label class="form-label">Target condition (optional)</label><input type="text" class="form-input" id="studyCondInput" placeholder="e.g. Type 2 diabetes" autocomplete="off"></div>
+    <div class="form-row"><label class="form-label">Index test (optional)</label><input type="text" class="form-input" id="studyTestInput" placeholder="e.g. Abdominal ultrasound" autocomplete="off"></div></div>
+  <div class="modal-footer"><button class="btn" onclick="closeStudyModal()">Cancel</button><button class="btn btn-primary" id="studyModalSaveBtn" onclick="saveStudyModal()">Save article</button></div></div></div>
+<div class="modal-overlay" id="importModal"><div class="modal">
+  <div class="modal-header"><h3>Import Articles from CSV</h3><button class="modal-x" onclick="closeImport()">✕</button></div>
+  <div class="modal-body"><div class="info-box" id="importGroupContext"></div>
+    <div class="step-row"><span class="step-num">1</span><div><h4>Download the template</h4>
+      <p>The template follows the current domains and questions. Columns are numbered by domain (d_1_q1 is domain 1, question 1). The template is empty (headers only). Answers use the review's answer options (e.g. Yes / No / Unclear, or Y / PY / N / PN / NI / II). Applicability: <code>low</code>, <code>high</code>, <code>unclear</code>. Risk of bias is calculated automatically from the answers; <code>d_N_rob</code> is only read when <code>d_N_rob_override</code> is <code>Yes</code> (manual override).</p>
+      <div class="csv-sample" id="csvSamplePreview"></div>
+      <button class="btn btn-green btn-sm" style="margin-top:10px;width:100%" onclick="downloadTemplate()">↓ Download CSV Template</button></div></div>
+    <div class="step-row"><span class="step-num">2</span><div><h4>Upload your CSV</h4><p>Existing articles are updated if the authors and year match. New ones are added to the review.</p>
+      <div class="upload-zone" id="uploadZone"><input type="file" id="csvInput" accept=".csv,text/csv" onchange="handleCSVFile(event)"><div class="uz-icon" id="uzIcon"></div><p id="uzText">Drag your CSV here or <strong>click to select</strong></p><div class="uz-hint">.csv files only</div></div>
+      <div class="import-err" id="importErr"></div><div class="import-preview" id="importPreview"></div></div></div></div>
+  <div class="modal-footer"><button class="btn" onclick="closeImport()">Cancel</button><button class="btn btn-primary" id="importConfirmBtn" onclick="confirmImport()" disabled>Import articles</button></div></div></div>
+<div class="toast-container" id="toastContainer"></div>
+
+<script>
+// ═══════════════════════════════════════════
+// ESTADO GLOBAL DE LA APLICACIÓN
+// ═══════════════════════════════════════════
+const APP_VERSION = 'v7.0';
+let project = { name:'', createdDate:'' };
+let groups = [];
+let activeGroupId = null;
+let nextGroupId = 1;
+
+let DOMAINS = [];
+let studies = [];
+let activeId = null;
+let nextId = 1;
+
+let editingId = null;
+const collapsedDomains = new Set(); // domain cards the user collapsed (kept across re-renders)
+let editingGroupId = null;
+let pendingCSV = null;
+
+// ═══════════════════════════════════════════
+// CONJUNTOS DE DOMINIOS PREDETERMINADOS (EN ESPAÑOL)
+// ═══════════════════════════════════════════
+function defaultDomains(){
+  return [
+    { id:'d1', name:'Patient Selection', hasApplicability:true, questions:[
+      {id:'q1_1', text:'Was a consecutive or random sample of patients enrolled?'},
+      {id:'q1_2', text:'Was a case-control design avoided?'},
+      {id:'q1_3', text:'Did the study avoid inappropriate exclusions?'}]},
+    { id:'d2', name:'Index Test', hasApplicability:true, questions:[
+      {id:'q2_1', text:'Were the index test results interpreted without knowledge of the results of the reference standard?'},
+      {id:'q2_2', text:'If a threshold was used, was it pre-specified?'}]},
+    { id:'d3', name:'Reference Standard', hasApplicability:true, questions:[
+      {id:'q3_1', text:'Is the reference standard likely to correctly classify the target condition?'},
+      {id:'q3_2', text:'Were the reference standard results interpreted without knowledge of the results of the index test?'}]},
+    { id:'d4', name:'Flow and Timing', hasApplicability:false, questions:[
+      {id:'q4_1', text:'Was there an appropriate interval between the index test and reference standard?'},
+      {id:'q4_2', text:'Did all patients receive a reference standard?'},
+      {id:'q4_4', text:'Did patients receive the same reference standard?'},
+      {id:'q4_3', text:'Were all patients included in the analysis?'}]}
+  ];
+}
+// QUADAS-2 v2: adds the official D4 question "Did patients receive the same reference standard?" (id q4_4, shown 3rd) to reviews saved before v6.4
+function migrateQ2(g){
+  if(g.framework!=='QUADAS-2'||g.q2v) return;
+  const d=(g.domains||[]).find(x=>x.id==='d4');
+  if(d&&!d.questions.some(q=>q.id==='q4_4')){
+    let i=d.questions.findIndex(q=>q.id==='q4_2');
+    if(i<0){ const j=d.questions.findIndex(q=>q.id==='q4_3'); i=j<0?d.questions.length-1:j-1; }
+    d.questions.splice(i+1,0,{id:'q4_4', text:'Did patients receive the same reference standard?'});
+  }
+  g.q2v=2;
+}
+
+function defaultDomainsQ3(){
+  const APP='Concerns regarding applicability to the systematic review synthesis question';
+  return [
+    { id:'p1', name:'Participants', hasApplicability:true,
+      note:'If participants dropped out or were excluded from a study because they did not receive the index test and/or reference standard, then this should be handled in the analysis domain.',
+      riskLabel:'Risk that the selection of participants has introduced bias',
+      appLabel:'Concern that the included participants do not match those in the ideal test accuracy trial',
+      appPrompt:'Describe how differences between the included participants (e.g. presentation, prior testing, setting, intended use of index test) and the ideal test accuracy trial defined in Table 4 have led to this judgement',
+      prompts:['Describe how participants were enrolled, e.g. single-gate (a group of participants in whom the diagnosis was not yet known. This could include multiple groups from different locations, e.g. different hospitals) or multi-gate (case-control design – participants with known diagnosis)',
+        'Describe whether enrolment was prospective or retrospective','Describe how participants were selected for enrolment (consecutive or random)','Describe any restrictions to enrolment'],
+      questions:[
+        {id:'p1_1', text:'Was a single-gate design used?'},
+        {id:'p1_2', text:'Were participants prospectively enrolled?'},
+        {id:'p1_3', text:'Was a consecutive or random sample of participants included?'},
+        {id:'p1_4', text:'Is the study group a representative sample of the intended-use population?'}]},
+    { id:'p2', name:'Index Test', hasApplicability:true,
+      riskLabel:'Risk that the conduct or interpretation of the index test has introduced bias',
+      appLabel:'Concern that the index test, its conduct, or interpretation does not match the ideal test accuracy trial',
+      appPrompt:'Describe how differences between the setting in which the test was conducted and who conducted and interpreted the test and the ideal test accuracy trial defined in Table 4 have led to this judgement',
+      prompts:['Describe the index test',
+        'Describe whether the index test was conducted and interpreted according to recommended instructions (e.g. following manufacturer’s instructions, following protocol, standard clinical methods)',
+        'Describe what information was available to those interpreting the index test',
+        'If a threshold was used, describe how this was selected (e.g. standard pre-specified threshold, defined a priori within the study, derived from the data)'],
+      questions:[
+        {id:'p2_1', text:'Was the index test conducted and interpreted according to the recommended instructions?'},
+        {id:'p2_2', text:'Were the index test results interpreted without knowledge of the reference standard results?'},
+        {id:'p2_3', text:'Were the index test results interpreted with the same information as would be available when the test is used in practice?'},
+        {id:'p2_4', text:'If an index test threshold was used, was it standard or pre-specified?'}]},
+    { id:'p3', name:'Target Condition', hasApplicability:true,
+      riskLabel:'Risk that the assessment of the target condition has introduced bias',
+      appLabel:'Concern that the target condition as defined by the reference standard does not match the ideal test accuracy trial',
+      appPrompt:'Describe how any differences between how the target condition was defined and the ideal test accuracy trial defined in Table 4 have led to this judgement',
+      prompts:['Define the target condition',
+        'Describe how the target condition was assessed – what reference standard(s) was used and how was it conducted and interpreted',
+        'What was the time interval between index test and reference standard'],
+      questions:[
+        {id:'p3_1', text:'Does the reference standard adequately identify those with and without the target condition?'},
+        {id:'p3_2', text:'Was the target condition assessed in all participants?'},
+        {id:'p3_3', text:'Was the target condition assessed in the same way in all participants?'},
+        {id:'p3_4', text:'Did the reference standard avoid incorporating the index test?'},
+        {id:'p3_5', text:'Was the reference standard conducted and interpreted according to the recommended instructions?'},
+        {id:'p3_6', text:'Were the reference standard results interpreted without knowledge of the index test results?'},
+        {id:'p3_7', text:'If a reference standard threshold was used, was it standard or pre-specified?'},
+        {id:'p3_8', text:'Was there an appropriate time interval between index test and reference standard?'}]},
+    { id:'p4', name:'Analysis', hasApplicability:false,
+      riskLabel:'Risk that the analysis has introduced bias',
+      prompts:['Describe any participants who were enrolled in the study but excluded from the 2x2 table (refer to flow diagram) and reasons why they were excluded (e.g. did not receive index test, did not receive reference standard, uninterpretable index result etc.)',
+        'How was any missing 2x2 data, including missing reference standard data, accounted for?',
+        'What do the numbers in the 2x2 table correspond to? That is, what is the unit of analysis (e.g. participants, samples, specimens)?',
+        'Describe any non-standard statistical analyses used to generate the estimates of sensitivity and specificity being assessed (either conducted by the study authors or by you)'],
+      questions:[
+        {id:'p4_1', text:'Were all participants included in the analysis?'},
+        {id:'p4_2', text:'Were missing data handled appropriately?'},
+        {id:'p4_3', text:'Does the unit of analysis match the ideal test accuracy trial?'},
+        {id:'p4_4', text:'Were the estimates of sensitivity and specificity calculated appropriately?'}]}
+  ];
+}
+function migrateQ3(g){
+  if(g.framework!=='QUADAS-3'||g.tplV) return;
+  const mv=(a,f,t)=>{ if(a&&a[f]!==undefined){ a[t]=a[f]; delete a[f]; } };
+  (g.studies||[]).forEach(s=>{ mv(s.answers,'p2_3','p2_4'); mv(s.answers,'p4_2','p4_4'); });
+  g.domains=defaultDomainsQ3(); g.tplV=2;
+}
+
+function defaultDomainsFor(framework){
+  if(framework === 'QUADAS-2') return defaultDomains();
+  if(framework === 'QUADAS-3') return defaultDomainsQ3();
+  return [];
+}
+
+function allQuestions(){ return DOMAINS.flatMap(d => d.questions); }
+function getDomain(id){ return DOMAINS.find(d => d.id === id); }
+
+// ═══════════════════════════════════════════
+// GESTIÓN DE GRUPOS DE ESTUDIO
+// ═══════════════════════════════════════════
+function currentGroup(){ return groups.find(g => g.id === activeGroupId) || null; }
+
+function syncActiveGroup(){
+  const g = currentGroup();
+  if(g){ if(g.framework==='QUADAS-3'&&!g.tplV) g.tplV=2; if(g.framework==='QUADAS-2'&&!g.q2v) g.q2v=2; g.domains = DOMAINS; g.studies = studies; g.activeId = activeId; g.nextId = nextId; }
+}
+
+function loadGroupWorking(){
+  const g = currentGroup();
+  DOMAINS = g ? g.domains : [];
+  studies = g ? g.studies : [];
+  activeId = g ? (g.activeId || null) : null;
+  nextId = g ? (g.nextId || 1) : 1;
+}
+
+function selectGroup(id){
+  if(id === activeGroupId) return;
+  syncActiveGroup();
+  activeGroupId = id;
+  loadGroupWorking();
+  render();
+}
+
+// ═══════════════════════════════════════════
+// PERSISTENCIA LOCAL (LOCALSTORAGE)
+// ═══════════════════════════════════════════
+function saveState(){
+  syncActiveGroup();
+  try{
+    localStorage.setItem('quadas2_v6_en', JSON.stringify({ project, groups, activeGroupId, nextGroupId }));
+    const info = document.getElementById('storageInfo');
+    if(info){
+      const d = new Date();
+      info.innerHTML = `<div class="storage-dot"></div><span>Saved ${d.getHours().toString().padStart(2,'0')}:${d.getMinutes().toString().padStart(2,'0')}</span>`;
+    }
+  } catch(e){ console.warn('Error en localStorage', e); }
+}
+
+function loadState(){
+  try{
+    const raw = localStorage.getItem('quadas2_v6_en') || localStorage.getItem('quadas2_v6_es') || localStorage.getItem('quadas2_v6');
+    if(raw){
+      const data = JSON.parse(raw);
+      project = data.project || project;
+      groups = data.groups || []; groups.forEach(migrateQ3); groups.forEach(migrateQ2); groups.forEach(g=>{ if(g.scale) g.scale.forEach(o=>{ if(o.l==='Unclear'||/^uncertain$/i.test(o.l)) o.l='Unclear'; }); });
+      nextGroupId = data.nextGroupId || (groups.length + 1);
+      activeGroupId = data.activeGroupId || (groups[0]?.id || null);
+      if(activeGroupId && !groups.find(g => g.id === activeGroupId)) activeGroupId = groups[0]?.id || null;
+      loadGroupWorking();
+      return !!(project.name && groups.length);
+    }
+  } catch(e){ console.warn('Error al cargar estado', e); }
+  return false;
+}
+
+// ═══════════════════════════════════════════
+// CÁLCULO AUTOMÁTICO DE RIESGO DE SESGO
+// ═══════════════════════════════════════════
+const SC_Q2=[{k:'yes',l:'Yes',c:'low'},{k:'no',l:'No',c:'high'},{k:'unclear',l:'Unclear',c:'unclear'}];
+const SC_Q3=[{k:'yes',l:'Y',c:'low'},{k:'py',l:'PY',c:'low'},{k:'no',l:'N',c:'high'},{k:'pn',l:'PN',c:'high'},{k:'ni',l:'NI',c:'unclear'},{k:'ii',l:'II',c:'unclear'}];
+function getScale(){ const g=currentGroup(); if(g&&g.framework==='Custom'&&g.scale&&g.scale.length) return g.scale; return isQ3()?SC_Q3:SC_Q2; }
+function ansKey(v,scale){ const t=(v||'').trim().toLowerCase(); if(!t) return undefined; const o=scale.find(x=>x.l.toLowerCase()===t); if(o) return o.k; const nk=normalizeQ(t); return (nk&&scale.some(x=>x.k===nk))?nk:undefined; }
+function verSlug(){ const f=fw(); return f==='QUADAS-3'?'quadas3':f==='QUADAS-2'?'quadas2':'quadascustom'; }
+let showRat=true;
+function toggleRat(v){ showRat=v; renderChart(); }
+function setInfo(k,v){ const s=studies.find(x=>x.id===activeId); if(!s) return; s.info=s.info||{}; s.info[k]=v; saveState(); }
+function custScale(){ const g=currentGroup(); if(!g.scale||!g.scale.length) g.scale=SC_Q2.map(o=>({...o})); return g.scale; }
+function scaleEditorHtml(){
+  const sc=custScale(), cats=[['low','Green (low risk)'],['high','Red (high risk)'],['unclear','Yellow (unclear)']];
+  const rows=sc.map((o,i)=>`<div class="scale-row"><input class="form-input" style="width:150px" value="${escapeHtml(o.l)}" onblur="editScale(${i},'l',this.value)"><select class="form-input" style="width:190px" onchange="editScale(${i},'c',this.value)">${cats.map(([v,t])=>`<option value="${v}" ${o.c===v?'selected':''}>${t}</option>`).join('')}</select><button class="deditor-q-del" onclick="delScale(${i})" title="Delete option">×</button></div>`).join('');
+  return `<div class="deditor-card"><div class="deditor-head"><strong>Default answers</strong><button class="btn btn-sm" onclick="setScalePreset('q2')">Use Yes / No / Unclear</button><button class="btn btn-sm" onclick="setScalePreset('q3')">Use Y / PY / N / PN / NI / II</button></div></div>
+  <div class="deditor-card"><div class="deditor-head"><strong>Custom answers</strong></div><div class="deditor-body"><div class="scale-row scale-head"><span style="width:150px">Answer options</span><span style="width:190px">Risk</span></div>${rows}<button class="btn btn-sm btn-green" onclick="addScale()">+ Add option</button><p style="font-size:11.5px;color:var(--text-muted);margin-top:8px">Each option counts as green (low risk), red (high risk) or yellow (unclear). Rule: any red makes the domain High, otherwise any yellow makes it Unclear, and all green makes it Low.</p></div></div>
+  <div class="deditor-card"><div class="deditor-head"><strong>Overall rationale</strong></div><div class="deditor-body"><label style="display:flex;gap:8px;align-items:center;font-size:12.5px"><input type="checkbox" ${currentGroup().ratEnabled?'checked':''} onchange="setRatEnabled(this.checked)"> Enable overall rationale</label><p style="font-size:11.5px;color:var(--text-muted);margin-top:8px">Adds a Rationale box at the end of each article's evaluation (as in QUADAS-3) and a <code>rationale</code> column in the CSV. In the traffic light plot it appears as a Rationale column that can be hidden before exporting with the "Show rationale" box.</p></div></div>`;
+}
+function setScalePreset(p){ currentGroup().scale=(p==='q3'?SC_Q3:SC_Q2).map(o=>({...o})); render(); }
+function addScale(){ custScale().push({k:'o'+Date.now(),l:'New',c:'unclear'}); render(); }
+function delScale(i){ const sc=custScale(); if(sc.length<=2){ toast('Keep at least two options','error'); return; } const k=sc[i].k; sc.splice(i,1); studies.forEach(s=>{ for(const q in s.answers) if(s.answers[q]===k) delete s.answers[q]; }); render(); }
+function editScale(i,f,v){ const sc=custScale(); v=v.trim(); if(f==='l'&&!v){ render(); return; } sc[i][f]=v; render(); }
+function worst(v,n){ v=v.filter(Boolean); return v.includes('high')?'high':v.includes('unclear')?'unclear':(v.length&&v.length===n?'low':null); }
+// --- Estimate helpers (QUADAS-3 multi-estimate) ---
+const activeEstimate = {}; // UI state: {domainId: activeEstIndex}
+function estN(s){ return (isQ3()&&s&&s.estimateCount>1)?s.estimateCount:1; }
+function eK(base,ei,n){ return n>1?base+'@'+ei:base; }
+function setEstimateCount(val){
+  const s=studies.find(x=>x.id===activeId); if(!s) return;
+  const oldN=estN(s), newN=Math.max(1,Math.min(10,parseInt(val)||1));
+  if(oldN===1&&newN>1){ DOMAINS.forEach(d=>{ d.questions.forEach(q=>{ if(s.answers[q.id]!=null) s.answers[q.id+'@0']=s.answers[q.id]; }); if(s.rob[d.id]) s.rob[d.id+'@0']=s.rob[d.id]; if(s.app[d.id]) s.app[d.id+'@0']=s.app[d.id]; }); }
+  else if(oldN>1&&newN===1){ DOMAINS.forEach(d=>{ d.questions.forEach(q=>{ if(s.answers[q.id+'@0']!=null) s.answers[q.id]=s.answers[q.id+'@0']; for(let e=0;e<oldN;e++) delete s.answers[q.id+'@'+e]; }); if(s.rob[d.id+'@0']) s.rob[d.id]=s.rob[d.id+'@0']; if(s.app[d.id+'@0']) s.app[d.id]=s.app[d.id+'@0']; for(let e=0;e<oldN;e++){ delete s.rob[d.id+'@'+e]; delete s.app[d.id+'@'+e]; } }); }
+  s.estimateCount=newN; render();
+}
+function switchEstTab(did,ei){ activeEstimate[did]=ei; renderEval(); }
+// --- end estimate helpers ---
+function computeRoB(domainId, answers, ei, n){
+  const d=getDomain(domainId); if(!d||!d.questions.length) return null;
+  const sc=getScale(); return worst(d.questions.map(q=>{ const k=eK(q.id,ei||0,n||1); const o=sc.find(x=>x.k===answers[k]); return o?o.c:null; }), d.questions.length);
+}
+// Manual override of risk of bias: s.override[domainId] exists while the override is on ('low'|'high'|'unclear', or '' if not chosen yet)
+function isOv(s,did){ return !!(s&&s.override&&Object.prototype.hasOwnProperty.call(s.override,did)); }
+function effRoB(s,did,ei,n){ return isOv(s,did) ? (s.override[did]||null) : computeRoB(did, s.answers||{}, ei, n); }
+function recalcRoB(s){ s.rob=s.rob||{}; s.app=s.app||{}; const n=estN(s); DOMAINS.forEach(d=>{
+  if(n>1){
+    for(let ei=0;ei<n;ei++){ const rk=eK(d.id,ei,n); s.rob[rk]=computeRoB(d.id,s.answers,ei,n); }
+    s.rob[d.id]=isOv(s,d.id)?(s.override[d.id]||null):worst(Array.from({length:n},(_,ei)=>s.rob[eK(d.id,ei,n)]),n);
+    // Combined applicability (worst across estimates)
+    if(d.hasApplicability){ s.app[d.id]=worst(Array.from({length:n},(_,ei)=>s.app[eK(d.id,ei,n)]||null).filter(Boolean),n); }
+  } else { s.rob[d.id]=effRoB(s,d.id); }
+}); }
+function toggleOverride(did,on){
+  const s=studies.find(x=>x.id===activeId); if(!s) return;
+  s.override=s.override||{};
+  if(on) s.override[did]=computeRoB(did,s.answers)||''; else delete s.override[did];
+  render();
+}
+function setOverride(did,v){
+  const s=studies.find(x=>x.id===activeId); if(!s||!isOv(s,did)) return;
+  s.override[did]=s.override[did]===v?'':v;
+  render();
+}
+function fw(){ const g=currentGroup(); return g?g.framework:'Custom'; }
+function isQ3(){ return fw()==='QUADAS-3'; }
+function ratOn(){ const g=currentGroup(); return isQ3() || !!(g && g.framework==='Custom' && g.ratEnabled); }
+function setRatEnabled(v){ const g=currentGroup(); if(!g) return; g.ratEnabled=!!v; render(); }
+function jl(v){ return v==='low'?'Low':v==='high'?'High':v==='unclear'?(isQ3()?'II':'Unclear'):'-'; }
+function dispName(s){ return s.authors||s.title||'Untitled'; }
+function studyLabel(s){ const r=s.ref?(/^\[/.test(s.ref)?s.ref:'['+s.ref+']'):''; return [dispName(s),r,s.year].filter(Boolean).join(' '); }
+function qCode(q){ for(let i=0;i<DOMAINS.length;i++){const j=DOMAINS[i].questions.findIndex(x=>x.id===q.id); if(j>=0) return 'd_'+(i+1)+'_q'+(j+1);} return q.id; }
+function overallEst(s,type,ei,n){ const ds=type==='app'?DOMAINS.filter(d=>d.hasApplicability):DOMAINS; const src=type==='app'?s.app:s.rob; return worst(ds.map(d=>src[eK(d.id,ei,n)]),ds.length); }
+function overall(s,type){ const n=estN(s); if(n>1){ return worst(Array.from({length:n},(_,ei)=>overallEst(s,type,ei,n)),n); } const ds=type==='app'?DOMAINS.filter(d=>d.hasApplicability):DOMAINS; const src=type==='app'?s.app:s.rob; return worst(ds.map(d=>src[d.id]),ds.length); }
+const TL={low:'#16a34a',high:'#dc2626',unclear:'#f5c518',na:'#dfe3e8'};
+function tw(t,f){ const c=tw.c||(tw.c=document.createElement('canvas').getContext('2d')); c.font=f; return c.measureText(t).width; }
+function fit(t,f,max){ if(tw(t,f)<=max) return t; while(t.length>1&&tw(t+'…',f)>max) t=t.slice(0,-1); return t+'…'; }
+function wrapTxt(t,f,max){ const out=[]; (t||'').split(/\n/).forEach(p=>{ let l=''; p.split(/\s+/).filter(Boolean).forEach(w=>{ const n=l?l+' '+w:w; if(l&&tw(n,f)>max){out.push(l);l=w;}else l=n; }); if(l) out.push(l); }); return out; }
+function setRationale(v){ const s=studies.find(x=>x.id===activeId); if(s){ s.rationale=v; saveState(); renderChart(); } }
+
+// ═══════════════════════════════════════════
+// RENDERIZADO: GRUPOS Y BARRA LATERAL
+// ═══════════════════════════════════════════
+function renderGroups(){
+  const el = document.getElementById('groupsList');
+  const titleEl = document.getElementById('studiesSectionTitle');
+  if(!el) return;
+  if(!groups.length){
+    el.innerHTML = `<div class="group-empty-hint">No reviews yet.<br>Click <strong>+ New Review</strong> to start.</div>`;
+    if(titleEl) titleEl.textContent = 'Articles';
+    return;
+  }
+  el.innerHTML = '';
+  groups.forEach(g => {
+    const div = document.createElement('div');
+    div.className = 'group-card' + (g.id === activeGroupId ? ' active' : '');
+    div.onclick = e => { if(e.target.closest('.grp-btn')) return; selectGroup(g.id); };
+    const fwClass = g.framework === 'QUADAS-2' ? 'fw-quadas2' : g.framework === 'QUADAS-3' ? 'fw-quadas3' : 'fw-custom';
+    const studyCount = g.id === activeGroupId ? studies.length : (g.studies ? g.studies.length : 0);
+    div.innerHTML = `
+      <div class="grp-name" title="${escapeHtml(g.name)}">${escapeHtml(g.name)}</div>
+      <div class="grp-meta">
+        <span class="grp-framework-badge ${fwClass}">${escapeHtml(g.framework)}</span>
+        <span class="grp-count">${studyCount} art.</span>
+      </div>
+      <div class="grp-actions">
+        <button class="grp-btn" onclick="openRenameGroup('${g.id}')" title="Rename review">✎</button>
+        <button class="grp-btn grp-del" onclick="deleteGroup('${g.id}')" title="Delete review">×</button>
+      </div>
+    `;
+    el.appendChild(div);
+  });
+  const cg = currentGroup();
+  if(titleEl) titleEl.textContent = cg ? `Articles: ${cg.name}` : 'Articles';
+  const dgl = document.getElementById('domainsGroupLabel');
+  if(dgl){
+    dgl.innerHTML = cg
+      ? `Editing domains for review <strong>${escapeHtml(cg.name)}</strong> (${escapeHtml(cg.framework)}). Changes apply immediately to the evaluation form <strong>in this review only</strong>.`
+      : `Select or create a review first.`;
+  }
+  const igc = document.getElementById('importGroupContext');
+  if(igc){
+    igc.innerHTML = cg
+      ? `Importing into <strong>${escapeHtml(cg.name)}</strong> (${escapeHtml(cg.framework)}).`
+      : `No review selected.`;
+  }
+}
+
+function renderSidebar(){
+  const el = document.getElementById('studiesList');
+  if(!studies.length){
+    el.innerHTML = `<div style="padding:20px 12px;text-align:center;color:var(--text-muted);font-size:11.5px;line-height:1.6">
+      <div style="font-size:28px;margin-bottom:8px;opacity:.3"></div>
+      Add your first article<br>or import a CSV
+    </div>`;
+    return;
+  }
+  el.innerHTML = '';
+  studies.forEach(s => {
+    const div = document.createElement('div');
+    div.className = 'study-card' + (s.id === activeId ? ' active' : '');
+    div.onclick = e => { if(e.target.classList.contains('sc-del')) return; selectStudy(s.id); };
+    const dots = DOMAINS.map(d => `<div class="sdot ${s.rob[d.id]||''}" title="${d.name}"></div>`).join('');
+    const aq = allQuestions(), sn=estN(s);
+    let ans=0; if(sn>1){ for(let ei=0;ei<sn;ei++) aq.forEach(q=>{ if(s.answers[eK(q.id,ei,sn)]!=null) ans++; }); } else { ans=aq.filter(q=>s.answers[q.id]!=null).length; }
+    const pct = (aq.length*sn) ? Math.round(ans/(aq.length*sn)*100) : 0;
+    div.innerHTML = `
+      ${s.ref ? `<div class="sc-ref">${escapeHtml(s.ref)}</div>` : ''}
+      <div class="sc-title" title="${escapeHtml(dispName(s))}">${escapeHtml(dispName(s))}</div>
+      <div class="sc-meta">${escapeHtml(s.year)}${s.condition ? ' · ' + escapeHtml(s.condition) : ''}</div>
+      <div class="sc-dots">${dots}<span style="margin-left:auto;font-family:'IBM Plex Mono',monospace;font-size:9px;color:var(--text-muted)">${pct}%</span></div>
+      <button class="sc-del" onclick="deleteStudy(${s.id})" title="Delete article">×</button>
+    `;
+    el.appendChild(div);
+  });
+}
+
+function groupSlug(){
+  const cg = currentGroup();
+  if(!cg) return 'review';
+  return cg.name.toLowerCase().replace(/[^a-z0-9áéíóúñ]+/g,'_').replace(/^_+|_+$/g,'') || 'review';
+}
+
+function escapeHtml(str){
+  if(str == null) return '';
+  return str.toString().replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+
+// ═══════════════════════════════════════════
+// RENDERIZADO: PANEL DE EVALUACIÓN
+// ═══════════════════════════════════════════
+function renderEval(){
+  const study = studies.find(s => s.id === activeId);
+  const $=id=>document.getElementById(id), grid=$('domainsGrid');
+  const empty=(t,m,h2)=>{ $('evalTitle').textContent=t; $('evalMeta').textContent=m; $('evalActions').innerHTML=''; $('progFill').style.width='0%'; $('progPct').textContent='0%'; grid.innerHTML=h2?`<div style="grid-column:1/-1"><div class="empty"><h3>${h2[0]}</h3><p>${h2[1]}</p></div></div>`:''; };
+  if(!currentGroup()) return empty('No review selected','Create or select a review in the left panel.',['No reviews yet','Use <strong>+ New Review</strong> in the sidebar.']);
+  if(!DOMAINS.length) return empty('No domains configured','Add domains in the Domains &amp; Questions tab.');
+  if(!study) return empty('No active article','Add a new article or import a CSV to begin.',['Nothing to evaluate','Use <strong>+ New Article</strong> or import a CSV file.']);
+  $('evalTitle').textContent = dispName(study);
+  $('evalMeta').innerHTML = escapeHtml([study.title,study.year,study.condition,study.indexTest].filter(Boolean).join(', '))
+    + (study.doi||study.ref ? `<div class="meta-line">${study.ref?escapeHtml(study.ref)+' ':''}${study.doi ? 'DOI: <a href="https://doi.org/'+encodeURIComponent(study.doi)+'" target="_blank" rel="noopener">'+escapeHtml(study.doi)+'</a>' : ''}</div>` : '');
+  $('evalActions').innerHTML = `<button class="btn btn-sm btn-ghost" onclick="openEditStudy(${study.id})">Edit article</button><button class="btn btn-sm btn-danger" onclick="deleteStudy(${study.id})">× Delete article</button>`;
+  const aq = allQuestions(), n=estN(study);
+  let totalAns=0, totalQ=aq.length*n;
+  if(n>1){ for(let ei=0;ei<n;ei++) aq.forEach(q=>{ if(study.answers[eK(q.id,ei,n)]!=null) totalAns++; }); }
+  else { totalAns=aq.filter(q=>study.answers[q.id]!=null).length; }
+  const pct = totalQ ? Math.round(totalAns/totalQ*100) : 0;
+  $('progFill').style.width = pct+'%'; $('progPct').textContent = pct+'%';
+  const q3=isQ3();
+  const opts = getScale().map(o=>[o.k,o.l,o.c]);
+  const cls = {low:'sel-yes',high:'sel-no',unclear:'sel-unclear'};
+  grid.innerHTML = '';
+  // Estimate count control (Q3 only)
+  if(q3){
+    const estBar = document.createElement('div'); estBar.className='est-bar'; estBar.style.gridColumn='1/-1';
+    estBar.innerHTML = `<label class="form-label" style="margin:0">Number of estimates</label>
+      <input type="number" min="1" max="10" value="${n}" onchange="setEstimateCount(this.value)" style="width:60px;padding:5px 8px;border:1px solid var(--border);border-radius:6px;font-size:13px;font-family:'IBM Plex Mono',monospace;text-align:center;background:var(--surface2);color:var(--text)">
+      <span style="font-size:11px;color:var(--text-muted)">Each estimate is an independent pair of sensitivity/specificity. The official QUADAS-3 template allows up to 3 by default.</span>`;
+    grid.appendChild(estBar);
+  }
+  DOMAINS.forEach((domain, di) => {
+    const robVal = study.rob[domain.id] || null;
+    const card = document.createElement('div');
+    card.className = 'domain-card' + (robVal ? ' rob-'+robVal : ''); card.id = 'dcard-'+domain.id;
+    // Estimate tabs (Q3 with multiple estimates)
+    const curEst = (n>1) ? (activeEstimate[domain.id]||0) : 0;
+    let estTabsHtml = '';
+    if(n>1){ estTabsHtml = `<div class="est-tabs">${Array.from({length:n},(_,ei)=>`<div class="est-tab${ei===curEst?' active':''}" onclick="switchEstTab('${domain.id}',${ei})">Est. ${ei+1}</div>`).join('')}</div>`; }
+    // Signaling questions for the current estimate
+    let qHtml = domain.questions.length ? '' : `<p style="font-size:11.5px;color:var(--text-muted);padding:6px 0">No signaling questions yet. Add some in the Domains &amp; Questions tab.</p>`;
+    domain.questions.forEach((q, qi) => {
+      const ak=eK(q.id,curEst,n), av=study.answers[ak]||null;
+      qHtml += `<div class="q-row"><span class="q-num">${qi+1}.</span><span class="q-text">${escapeHtml(q.text)}</span><div class="ans-group">${opts.map(([k,l,c])=>`<button class="ans-btn ${av===k?cls[c]:''}" onclick="setAnswer('${q.id}','${k}','${domain.id}',${curEst})">${l}</button>`).join('')}</div></div>`;
+    });
+    // Per-estimate RoB summary
+    let robSummaryHtml = '';
+    if(n>1){ robSummaryHtml = `<div class="est-summary">${Array.from({length:n},(_,ei)=>{
+      const rk=eK(domain.id,ei,n), rv=study.rob[rk]||null;
+      return `<div class="est-summary-col"><div class="est-label">Est. ${ei+1}</div><span class="rob-result ${rv||'na'}">${rv?jl(rv):'Pending'}</span></div>`;
+    }).join('')}</div>`; }
+    // Applicability for the current estimate
+    const curAppKey=eK(domain.id,curEst,n), curAppVal=domain.hasApplicability?(study.app[curAppKey]||null):null;
+    const aOpts = ['low','high','unclear'].map(v => `<button class="rob-btn ${curAppVal===v?'sel-'+v:''}" onclick="setApp('${domain.id}','${v}',${curEst})">${v==='unclear'&&q3?'II':jl(v)==='-'?'':jl(v)}</button>`).join('');
+    const appHtml = domain.hasApplicability ? `<div class="rob-row"><span class="rob-lbl">${q3?(domain.appLabel||'Concerns regarding applicability to the systematic review synthesis question'):'Applicability concerns'}${n>1?' (Est. '+(curEst+1)+')':''}</span><div class="rob-opts">${aOpts}</div></div>` : '';
+    // Per-estimate App summary
+    let appEstSummaryHtml = '';
+    if(n>1&&domain.hasApplicability){ appEstSummaryHtml = `<div class="est-summary">${Array.from({length:n},(_,ei)=>{
+      const ak=eK(domain.id,ei,n), av=study.app[ak]||null;
+      return `<div class="est-summary-col"><div class="est-label">Est. ${ei+1}</div><span class="rob-result ${av||'na'}">${av?jl(av):'Pending'}</span></div>`;
+    }).join('')}</div>`; }
+    const gi=k=>escapeHtml((study.info||{})[k]||'');
+    const prm = fw()==='Custom' ? `<div class="sec-label">Description box</div><textarea class="notes-area" style="min-height:110px" placeholder="Enter any information about this domain (optional)..." oninput="setInfo('${domain.id}_free',this.value)">${gi(domain.id+'_free')}</textarea>`
+      : (domain.prompts&&domain.prompts.length) ? `<div class="sec-label">Information to record</div>${domain.note?`<p class="ans-legend" style="margin:0 0 8px">${escapeHtml(domain.note)}</p>`:''}`+domain.prompts.map((p,i)=>`<div class="info-prompt"><label class="info-lbl">${escapeHtml(p)}</label><textarea class="notes-area info-ta" placeholder="Enter information (optional)" oninput="setInfo('${domain.id}_p${i}',this.value)">${gi(domain.id+'_p'+i)}</textarea></div>`).join('') : '';
+    const ovOn = isOv(study, domain.id), autoVal = n>1 ? worst(Array.from({length:n},(_,ei)=>study.rob[eK(domain.id,ei,n)]),n) : computeRoB(domain.id, study.answers), noteTxt = study.notes[domain.id]||'';
+    const notesHtml = `<div class="sec-label" style="margin-top:12px">${q3?'Justification for the risk of bias judgment':'Notes / Justification'}</div>
+        <textarea class="notes-area" placeholder="${ovOn?'Required for the manual override: document the empirical basis for this judgment...':'Describe the evidence found and the rationale for the judgment...'}" oninput="setNote('${domain.id}',this.value)">${escapeHtml(noteTxt)}</textarea>
+        ${ovOn?`<div class="ov-warn" id="ovwarn-${domain.id}" style="${noteTxt.trim()?'display:none':''}">Manual override: document the empirical basis for this judgment in the box above. It is exported with the article.</div>`:''}`;
+    const appBlock = q3 ? (domain.hasApplicability ? `<div class="app-head">Concerns regarding applicability to the systematic review synthesis question</div>${n>1?`<div style="font-size:10px;color:var(--accent);margin-bottom:4px;font-weight:700">Showing Est. ${curEst+1} — use the tabs above to switch</div>`:``}${appHtml}${appEstSummaryHtml}<div class="info-lbl" style="margin-top:12px">${escapeHtml(domain.appPrompt||'')}</div><textarea class="notes-area" placeholder="Rationale for judgement (optional)" oninput="setInfo('${domain.id}_app',this.value)">${gi(domain.id+'_app')}</textarea>` : '') : appHtml;
+    card.innerHTML = `
+      <div class="dc-header" onclick="toggleDomain('${domain.id}')"><div class="dc-title-row"><div class="dc-num">${di+1}</div><div class="dc-name">${escapeHtml(domain.name)}</div></div>
+        <div style="display:flex;align-items:center;gap:6px">${ovOn?'<span class="auto-tag manual" title="Risk of bias set manually">MANUAL</span>':''}<span class="dc-badge ${robVal?'badge-'+robVal:'badge-na'}">${robVal?jl(robVal):'-'}</span><span class="dc-chevron${collapsedDomains.has(domain.id)?'':' open'}" id="chev-${domain.id}">▶</span></div></div>
+      <div class="dc-body${collapsedDomains.has(domain.id)?' collapsed':''}" id="dbody-${domain.id}">
+        ${prm}${estTabsHtml}<div class="sec-label">Signaling questions${n>1?' — Est. '+(curEst+1):''}</div>${qHtml}
+        ${q3?`<div class="ans-legend">Y = yes; PY = probably yes; N = no; PN = probably no; NI = no information; II = insufficient information</div>`:''}
+        <div class="divider"></div>
+        <div class="rob-row"><span class="rob-lbl">${escapeHtml(domain.riskLabel||'Risk of bias')}${n>1?' (combined)':''}<span class="auto-tag${ovOn?' manual':''}" title="${ovOn?'Set manually by the reviewer':'Calculated automatically from the signaling questions'}">${ovOn?'MANUAL':'AUTO'}</span></span>
+          ${ovOn ? `<div class="rob-opts">${['low','high','unclear'].map(v=>`<button class="rob-btn ${robVal===v?'sel-'+v:''}" onclick="setOverride('${domain.id}','${v}')">${jl(v)}</button>`).join('')}</div>` : `<span class="rob-result ${robVal||'na'}">${robVal?jl(robVal):'Pending'}</span>`}</div>
+        ${robSummaryHtml}
+        <label class="ov-toggle"><input type="checkbox" ${ovOn?'checked':''} onchange="toggleOverride('${domain.id}',this.checked)"> Manual override of Risk of bias</label>
+        <div class="ov-auto">${ovOn
+          ? `Manual judgement from the reviewer: <strong>${robVal?jl(robVal):'Pending'}</strong> (automatic: ${autoVal?jl(autoVal):'Pending'})`
+          : `Automatic judgement from the signaling questions: <strong>${autoVal?jl(autoVal):'Pending'}</strong>`}</div>
+        ${q3 ? notesHtml+appBlock : appBlock+notesHtml}
+      </div>`;
+    grid.appendChild(card);
+  });
+  const oR=overall(study,'rob'), oA=overall(study,'app');
+  const ov=document.createElement('div'); ov.className='domain-card'; ov.style.gridColumn='1/-1';
+  let overallEstHtml = '';
+  if(n>1){ overallEstHtml = `<div class="sec-label" style="margin-top:8px">Per-estimate overall</div><div class="est-summary">${Array.from({length:n},(_,ei)=>{
+    const rr=overallEst(study,'rob',ei,n), aa=overallEst(study,'app',ei,n);
+    return `<div class="est-summary-col"><div class="est-label">Est. ${ei+1}</div><span class="rob-result ${rr||'na'}" style="display:block;margin-bottom:4px">${rr?jl(rr):'—'}</span><div style="font-size:9px;color:var(--text-muted)">App: <span class="rob-result ${aa||'na'}" style="padding:2px 6px;font-size:9px">${aa?jl(aa):'—'}</span></div></div>`;
+  }).join('')}</div>`; }
+  ov.innerHTML=`<div class="dc-body"><div class="rob-row"><span class="rob-lbl">Overall risk of bias${n>1?' (combined)':''}</span><span class="rob-result ${oR||'na'}">${oR?jl(oR):'Pending'}</span></div>
+    <div class="rob-row"><span class="rob-lbl">Overall applicability concerns${n>1?' (combined)':''}</span><span class="rob-result ${oA||'na'}">${oA?jl(oA):'Pending'}</span></div>
+    ${overallEstHtml}
+    ${ratOn()?`<div class="sec-label" style="margin-top:12px">Rationale</div><textarea class="notes-area" placeholder="Rationale for the overall judgment..." oninput="setRationale(this.value)">${escapeHtml(study.rationale||'')}</textarea>`:''}</div>`;
+  grid.appendChild(ov);
+}
+
+// ═══════════════════════════════════════════
+// RENDERIZADO: EDITOR DE DOMINIOS (CRUD)
+// ═══════════════════════════════════════════
+function renderDomainsEditor(){ renderDomainsEditorBase(); if(fw()==='Custom') document.getElementById('domainsEditorList').insertAdjacentHTML('afterbegin', scaleEditorHtml()); }
+function renderDomainsEditorBase(){
+  const el = document.getElementById('domainsEditorList'), canDel = fw()==='Custom';
+  if(!DOMAINS.length){ el.innerHTML = `<div class="empty"><h3>No domains</h3><p>Click <strong>+ Add Domain</strong> to start, or load a domain configuration CSV.</p></div>`; return; }
+  el.innerHTML = '';
+  DOMAINS.forEach((d, di) => {
+    const card = document.createElement('div'); card.className = 'deditor-card';
+    const qHtml = d.questions.map((q, qi) => `<div class="deditor-q-row"><span class="deditor-q-num">${qi+1}.</span><textarea class="deditor-q-input" onblur="editQuestion('${d.id}','${q.id}',this.value)">${escapeHtml(q.text)}</textarea><button class="deditor-q-del" onclick="deleteQuestion('${d.id}','${q.id}')" title="Delete question">×</button></div>`).join('');
+    card.innerHTML = `
+      <div class="deditor-head"><div class="deditor-num">${di+1}</div>
+        <input class="deditor-name-input" value="${escapeHtml(d.name)}" onblur="renameDomain('${d.id}',this.value)">
+        <label class="deditor-app-toggle"><input type="checkbox" ${d.hasApplicability?'checked':''} onchange="toggleDomainApplicability('${d.id}',this.checked)"> Applicability</label>
+        ${canDel?`<button class="btn btn-sm btn-danger" onclick="deleteDomain('${d.id}')">× Delete domain</button>`:''}</div>
+      <div class="deditor-body"><div class="sec-label">Signaling questions</div>${qHtml||'<p style="font-size:11.5px;color:var(--text-muted);margin-bottom:8px">No questions yet.</p>'}
+        <button class="btn btn-sm btn-green" onclick="addQuestion('${d.id}')">+ Add question</button></div>`;
+    el.appendChild(card);
+  });
+}
+
+function addDomain(){
+  const id = 'd_' + Date.now();
+  DOMAINS.push({ id, name:'New Domain', hasApplicability:true, questions:[] });
+  render();
+  toast('Domain added', 'success');
+}
+function deleteDomain(id){
+  if(!confirm('Delete this domain and all its questions? Existing judgments for it will no longer be shown. This cannot be undone.')) return;
+  DOMAINS = DOMAINS.filter(d => d.id !== id);
+  render();
+  toast('Domain deleted', 'info');
+}
+function renameDomain(id, val){
+  const d = getDomain(id); if(!d) return;
+  d.name = val.trim() || d.name;
+  render();
+}
+function toggleDomainApplicability(id, checked){
+  const d = getDomain(id); if(!d) return;
+  d.hasApplicability = checked;
+  render();
+}
+function addQuestion(domainId){
+  const d = getDomain(domainId); if(!d) return;
+  d.questions.push({ id: domainId + '_q' + Date.now(), text:'New signaling question' });
+  render();
+}
+function editQuestion(domainId, qid, val){
+  const d = getDomain(domainId); if(!d) return;
+  const q = d.questions.find(x => x.id === qid); if(!q) return;
+  q.text = val.trim() || q.text;
+  render();
+}
+function deleteQuestion(domainId, qid){
+  const d = getDomain(domainId); if(!d) return;
+  d.questions = d.questions.filter(x => x.id !== qid);
+  render();
+}
+
+// ═══════════════════════════════════════════
+// COLUMNAS PARA GRÁFICOS Y TABLAS
+// ═══════════════════════════════════════════
+function getChartCols(){
+  const c=[], a=DOMAINS.filter(d=>d.hasApplicability);
+  const maxEst = isQ3() ? Math.max(1, ...studies.map(s=>estN(s))) : 1;
+  if(maxEst>1){
+    DOMAINS.forEach(d=>{ for(let ei=0;ei<maxEst;ei++) c.push({d:d.id,t:'rob',ei,n:maxEst,label:d.name+' E'+(ei+1)}); });
+    for(let ei=0;ei<maxEst;ei++) c.push({t:'orob',ei,n:maxEst,label:'Overall E'+(ei+1)});
+    if(a.length){ a.forEach(d=>{ for(let ei=0;ei<maxEst;ei++) c.push({d:d.id,t:'app',ei,n:maxEst,label:d.name+' E'+(ei+1)}); }); for(let ei=0;ei<maxEst;ei++) c.push({t:'oapp',ei,n:maxEst,label:'Overall E'+(ei+1)}); }
+  } else {
+    DOMAINS.forEach(d=>c.push({d:d.id,t:'rob',label:d.name})); c.push({t:'orob',label:'Overall'});
+    if(a.length){ a.forEach(d=>c.push({d:d.id,t:'app',label:d.name})); c.push({t:'oapp',label:'Overall'}); }
+  }
+  return c;
+}
+function colVal(s,c){
+  const cn=c.n||1, ei=c.ei||0, sn=estN(s);
+  if(c.t==='rob'){ if(cn>1){ return sn>1?s.rob[eK(c.d,ei,sn)]||null:(ei===0?s.rob[c.d]||null:null); } return s.rob[c.d]||null; }
+  if(c.t==='app'){ if(cn>1){ return sn>1?s.app[eK(c.d,ei,sn)]||null:(ei===0?s.app[c.d]||null:null); } return s.app[c.d]||null; }
+  if(c.t==='orob'){ if(cn>1){ return sn>1?overallEst(s,'rob',ei,sn):(ei===0?overall(s,'rob'):null); } return overall(s,'rob'); }
+  if(cn>1){ return sn>1?overallEst(s,'app',ei,sn):(ei===0?overall(s,'app'):null); } return overall(s,'app');
+}
+function dot(cx,cy,v,r){ const g=v==='low'?'+':v==='high'?'−':v==='unclear'?'!':''; return `<circle cx="${cx}" cy="${cy}" r="${r}" fill="${TL[v||'na']}"/>`+(g?`<text x="${cx}" y="${cy+r*.4}" text-anchor="middle" font-size="${r*1.3}" font-weight="bold" fill="${v==='unclear'?'#222':'#fff'}">${g}</text>`:''); }
+
+// ═══════════════════════════════════════════
+// RENDERIZADO: GRÁFICO DE SEMÁFORO
+// ═══════════════════════════════════════════
+function renderChart(){
+  const w=document.getElementById('ratToggleWrap'); if(w) w.style.display=ratOn()?'':'none';
+  document.getElementById('chartWrap').innerHTML = (studies.length&&DOMAINS.length) ? buildTrafficLightSVG(false) : `<div class="empty"><h3>No data</h3><p>Add and evaluate articles to generate the traffic light plot.</p></div>`;
+}
+
+// ═══════════════════════════════════════════
+// RENDERIZADO: GRÁFICOS DE BARRAS DE RESUMEN
+// ═══════════════════════════════════════════
+function getBarChartData(type){
+  const sourceDomains = type === 'rob' ? DOMAINS : DOMAINS.filter(d => d.hasApplicability);
+  return sourceDomains.map(d => ({
+    id: d.id,
+    name: d.name,
+    counts: {
+      high:    studies.filter(s => (type==='rob' ? s.rob[d.id] : s.app[d.id]) === 'high').length,
+      unclear: studies.filter(s => (type==='rob' ? s.rob[d.id] : s.app[d.id]) === 'unclear').length,
+      low:     studies.filter(s => (type==='rob' ? s.rob[d.id] : s.app[d.id]) === 'low').length,
+      na:      studies.filter(s => !(type==='rob' ? s.rob[d.id] : s.app[d.id])).length,
+    }
+  }));
+}
+
+function renderBarChartHTML(data, total){
+  if(!total || !data.length) return `<div class="empty" style="padding:30px 0"><p>Add evaluated articles to see this chart.</p></div>`;
+  const n = total;
+  let html = '';
+  const segLabels = { high:'High risk', unclear:'Unclear', low:'Low risk', na:'Not evaluated' };
+  data.forEach(d => {
+    const segs = ['high','unclear','low','na'];
+    let segHtml = '';
+    segs.forEach(k => {
+      const pct = Math.round(d.counts[k] / n * 100);
+      if(pct < 1) return;
+      const label = pct >= 10 ? `<span class="bar-seg-pct">${pct}%</span>` : '';
+      segHtml += `<div class="bar-seg ${k}" style="width:${pct}%" title="${segLabels[k]}: ${d.counts[k]} (${pct}%)">${label}</div>`;
+    });
+    html += `<div class="bar-row">
+      <div class="bar-domain-label">${escapeHtml(d.name)}</div>
+      <div class="bar-track">${segHtml}</div>
+      <div class="bar-n">n=${n}</div>
+    </div>`;
+  });
+  return html;
+}
+
+function renderBarCharts(){
+  const f=(t,d)=>studies.length&&d.length?buildBarChartSVG(t,d):'<div class="empty"><p>Add and evaluate articles to see this chart.</p></div>';
+  document.getElementById('robBarChart').innerHTML=f('Risk of bias',getBarChartData('rob'));
+  document.getElementById('appBarChart').innerHTML=f('Applicability concerns',getBarChartData('app'));
+}
+
+// ═══════════════════════════════════════════
+// RENDERIZADO: TABLA RESUMEN
+// ═══════════════════════════════════════════
+function renderSummary(){
+  const head = document.getElementById('summaryHead');
+  const tbody = document.getElementById('summaryBody');
+  const maxEst = isQ3() ? Math.max(1, ...studies.map(s=>estN(s))) : 1;
+
+  let headRow1 = `<th class="th-left" style="min-width:40px" rowspan="2">Ref</th><th class="th-left" style="min-width:150px" rowspan="2">Study</th><th rowspan="2">Year</th>`;
+  let headRow2 = '';
+  DOMAINS.forEach((d, di) => {
+    const nCols = (d.hasApplicability?2:1) * maxEst;
+    headRow1 += `<th colspan="${nCols}">D${di+1}: ${escapeHtml(d.name)}</th>`;
+    for(let ei=0;ei<maxEst;ei++){
+      headRow2 += `<th style="font-size:8.5px;color:var(--accent)">RoB${maxEst>1?' E'+(ei+1):''}</th>`;
+      if(d.hasApplicability) headRow2 += `<th style="font-size:8.5px;color:var(--accent)">App${maxEst>1?' E'+(ei+1):''}</th>`;
+    }
+  });
+  head.innerHTML = `<tr>${headRow1}</tr><tr>${headRow2}</tr>`;
+
+  document.getElementById('summaryCount').innerHTML =
+    `<span style="font-family:'IBM Plex Mono',monospace;font-size:11px;color:var(--text-muted)">${studies.length} article${studies.length!==1?'s':''}</span>`;
+
+  const colCount = 3 + DOMAINS.reduce((acc,d) => acc + (d.hasApplicability?2:1), 0) * maxEst;
+  if(!studies.length){
+    tbody.innerHTML = `<tr><td colspan="${colCount}" style="text-align:center;padding:30px;color:var(--text-muted);font-size:12px;">No articles. Add or import articles to see the table.</td></tr>`;
+    return;
+  }
+
+  const c = (v, man) => {
+    const cls = v || 'na';
+    const lbl = v==='low'?'LOW':v==='high'?'HIGH':v==='unclear'?(isQ3()?'II':'?'):'—';
+    return `<td><span class="tcell ${cls}"${man?' title="Manual override"':''}>${lbl}${man?'<span class="ov-mark">*</span>':''}</span></td>`;
+  };
+
+  tbody.innerHTML = '';
+  studies.forEach(s => {
+    const tr = document.createElement('tr');
+    const sn = estN(s);
+    let cells = `<td class="td-ref">${escapeHtml(s.ref)||'—'}</td>
+      <td class="td-study" onclick="goToStudy(${s.id})" title="Go to evaluation">${escapeHtml(dispName(s))}</td>
+      <td class="td-year">${escapeHtml(s.year)}</td>`;
+    DOMAINS.forEach(d => {
+      for(let ei=0;ei<maxEst;ei++){
+        if(sn>1){
+          if(ei<sn){ cells += c(s.rob[eK(d.id,ei,sn)]); if(d.hasApplicability) cells += c(s.app[eK(d.id,ei,sn)]); }
+          else { cells += c(null); if(d.hasApplicability) cells += c(null); }
+        } else {
+          if(ei===0){ cells += c(s.rob[d.id], isOv(s,d.id)); if(d.hasApplicability) cells += c(s.app[d.id]); }
+          else { cells += c(null); if(d.hasApplicability) cells += c(null); }
+        }
+      }
+    });
+    tr.innerHTML = cells;
+    tbody.appendChild(tr);
+  });
+}
+
+// ═══════════════════════════════════════════
+// RENDERIZADO: ESTADÍSTICAS
+// ═══════════════════════════════════════════
+function renderStats(){
+  const total = studies.length;
+  const aq = allQuestions();
+  let answered=0, totalQ=0;
+  studies.forEach(s=>{ const sn=estN(s); totalQ+=aq.length*sn; if(sn>1){ for(let ei=0;ei<sn;ei++) aq.forEach(q=>{ if(s.answers[eK(q.id,ei,sn)]!=null) answered++; }); } else { answered+=aq.filter(q=>s.answers[q.id]!=null).length; } });
+  const pct = totalQ ? Math.round(answered / totalQ * 100) : 0;
+  const complete = DOMAINS.length ? studies.filter(s => DOMAINS.every(d => s.rob[d.id] != null)).length : 0;
+
+  document.getElementById('statsCards').innerHTML = `
+    <div class="stat-card"><div class="stat-val" style="color:var(--accent)">${total}</div><div class="stat-label">Total Articles</div><div class="stat-sub">included in the review</div></div>
+    <div class="stat-card"><div class="stat-val" style="color:var(--low)">${complete}</div><div class="stat-label">Complete Evaluations</div><div class="stat-sub">all domains judged</div></div>
+    <div class="stat-card"><div class="stat-val" style="color:var(--unclear)">${pct}%</div><div class="stat-label">Questions Answered</div><div class="stat-sub">${answered} of ${totalQ} questions</div></div>
+    <div class="stat-card"><div class="stat-val" style="color:var(--text)">${total - complete}</div><div class="stat-label">Pending</div><div class="stat-sub">incomplete evaluations</div></div>
+  `;
+
+  const statLabels = { low:'Low', high:'High', unclear:'Unclear', na:'Not evaluated' };
+
+  const dsHtml = DOMAINS.map(domain => {
+    const vals = studies.map(s => s.rob[domain.id] || 'na');
+    const counts = {low:0,high:0,unclear:0,na:0};
+    vals.forEach(v => counts[v] = (counts[v]||0)+1);
+    const n = total || 1;
+    const rows = ['low','high','unclear','na'].map(k => {
+      const lbl = statLabels[k];
+      const p = Math.round(counts[k]/n*100);
+      return `<div class="ds-bar-row">
+        <div class="ds-bar-label"><span class="chip ${k}">${lbl}</span></div>
+        <div class="ds-bar-track"><div class="ds-bar-fill ${k}" style="width:${p}%"></div></div>
+        <div class="ds-bar-count">${counts[k]}</div>
+      </div>`;
+    }).join('');
+
+    let appHtml = '';
+    if(domain.hasApplicability){
+      const aVals = studies.map(s => s.app[domain.id] || 'na');
+      const aC = {low:0,high:0,unclear:0,na:0};
+      aVals.forEach(v => aC[v] = (aC[v]||0)+1);
+      appHtml = `<div style="margin-top:12px;padding-top:10px;border-top:1px solid var(--border)">
+        <div class="sec-label">Applicability</div>
+        ${['low','high','unclear','na'].map(k => {
+          const lbl = statLabels[k];
+          const p = Math.round(aC[k]/n*100);
+          return `<div class="ds-bar-row">
+            <div class="ds-bar-label"><span class="chip ${k}" style="font-size:9px">${lbl}</span></div>
+            <div class="ds-bar-track"><div class="ds-bar-fill ${k}" style="width:${p}%"></div></div>
+            <div class="ds-bar-count">${aC[k]}</div>
+          </div>`;
+        }).join('')}
+      </div>`;
+    }
+
+    return `<div class="domain-stat-card">
+      <div class="ds-header"><div class="ds-name">${escapeHtml(domain.name)}</div><div class="ds-total">${total} articles</div></div>
+      <div class="sec-label">Risk of Bias</div>
+      ${rows}${appHtml}
+    </div>`;
+  }).join('');
+
+  document.getElementById('domainStats').innerHTML = dsHtml || `<div class="empty" style="grid-column:1/-1"><p>No domains configured yet.</p></div>`;
+}
+
+// ═══════════════════════════════════════════
+// RENDERIZADOR MAESTRO
+// ═══════════════════════════════════════════
+function render(){
+  syncActiveGroup();
+  studies.forEach(recalcRoB);
+  updateProjectBadge();
+  renderGroups();
+  renderSidebar();
+  renderEval();
+  renderDomainsEditor();
+  renderChart();
+  renderBarCharts();
+  renderSummary();
+  renderStats();
+  saveState();
+}
+
+// ═══════════════════════════════════════════
+// ACCIONES Y NAVEGACIÓN
+// ═══════════════════════════════════════════
+function selectStudy(id){ activeId = id; render(); }
+
+function setAnswer(qid, val, domainId, ei){
+  const s = studies.find(x => x.id === activeId); if(!s) return;
+  const n=estN(s), k=eK(qid,ei!==undefined?ei:0,n);
+  if(s.answers[k] === val) delete s.answers[k];
+  else s.answers[k] = val;
+  render(); // render() recalculates risk of bias (keeping manual overrides)
+}
+
+function setApp(domainId, val, ei){
+  const s = studies.find(x => x.id === activeId); if(!s) return;
+  const n=estN(s), k=eK(domainId,ei!==undefined?ei:0,n);
+  s.app[k] = s.app[k] === val ? null : val;
+  render();
+}
+
+function setNote(domainId, val){
+  const s = studies.find(x => x.id === activeId); if(!s) return;
+  s.notes[domainId] = val;
+  const w = document.getElementById('ovwarn-'+domainId);
+  if(w) w.style.display = (isOv(s,domainId) && !val.trim()) ? '' : 'none';
+  saveState();
+}
+
+function toggleDomain(id){
+  const body = document.getElementById('dbody-'+id);
+  const chev = document.getElementById('chev-'+id);
+  if(!body) return;
+  const collapsed = body.classList.toggle('collapsed');
+  if(collapsed) collapsedDomains.add(id); else collapsedDomains.delete(id);
+  if(chev) chev.classList.toggle('open', !collapsed);
+}
+
+function switchTab(name, el){
+  document.querySelectorAll('.tab-btn').forEach(t => t.classList.remove('active'));
+  document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+  el.classList.add('active');
+  document.getElementById('panel-'+name).classList.add('active');
+}
+
+function openGuide(){
+  const btn = document.querySelector('[data-tab="guide"]');
+  if(btn) btn.click();
+}
+
+function goToStudy(id){
+  activeId = id;
+  document.querySelector('[data-tab="eval"]').click();
+  render();
+}
+
+function deleteStudy(id){
+  if(!confirm('Delete this article? This cannot be undone.')) return;
+  studies = studies.filter(s => s.id !== id);
+  if(activeId === id) activeId = studies[0]?.id || null;
+  render();
+  toast('Article deleted', 'info');
+}
+
+// ═══════════════════════════════════════════
+// MODAL: ESPACIO DE TRABAJO (WORKSPACE)
+// ═══════════════════════════════════════════
+function updateProjectBadge(){
+  const lbl = document.getElementById('projectNameLabel');
+  if(lbl) lbl.textContent = project.name || 'No workspace, click to set up';
+}
+
+function openProjectModal(forced){
+  document.getElementById('projNameInput').value = project.name || '';
+  document.getElementById('projDateInput').value = project.createdDate || new Date().toISOString().slice(0,10);
+  const x = document.getElementById('projectModalX');
+  const intro = document.getElementById('projectModalIntro');
+  if(forced){
+    x.style.display = 'none';
+    intro.innerHTML = '<strong>Welcome!</strong> Name your workspace to begin. Then you can create one or more <strong>reviews</strong>, each with its own framework (QUADAS-2, QUADAS-3 or custom).';
+  } else {
+    x.style.display = 'flex';
+    intro.innerHTML = 'Your workspace can hold several reviews, each with its own QUADAS framework and set of articles.';
+  }
+  document.getElementById('projectModal').classList.add('open');
+}
+
+function closeProjectModal(){
+  if(!project.name){
+    toast('Please enter a workspace name', 'error');
+    return;
+  }
+  document.getElementById('projectModal').classList.remove('open');
+}
+
+function saveProjectInfo(){
+  const name = document.getElementById('projNameInput').value.trim();
+  if(!name){ document.getElementById('projNameInput').focus(); toast('The workspace name is required', 'error'); return; }
+  project.name = name;
+  project.createdDate = document.getElementById('projDateInput').value || new Date().toISOString().slice(0,10);
+  document.getElementById('projectModal').classList.remove('open');
+  render();
+  if(!groups.length) openGroupModal(true);
+  toast('Workspace saved', 'success');
+}
+
+function resetProjectData(){
+  if(!confirm('This deletes the whole workspace: all reviews, articles and settings. Continue?')) return;
+  project = { name:'', createdDate:'' };
+  groups = [];
+  activeGroupId = null;
+  nextGroupId = 1;
+  DOMAINS = []; studies = []; activeId = null; nextId = 1;
+  document.getElementById('projectModal').classList.remove('open');
+  render();
+  toast('Workspace reset', 'info');
+  openProjectModal(true);
+}
+
+// ═══════════════════════════════════════════
+// MODAL: GRUPOS DE ESTUDIO
+// ═══════════════════════════════════════════
+function switchGroupModalTab(name, el){
+  document.querySelectorAll('#groupModal .modal-tab-btn').forEach(b => b.classList.remove('active'));
+  document.querySelectorAll('#groupModal .modal-tab-panel').forEach(p => p.classList.remove('active'));
+  el.classList.add('active');
+  document.getElementById('gmtab-'+name).classList.add('active');
+}
+
+function openGroupModal(forced){
+  if(!project.name){ openProjectModal(true); return; }
+  document.getElementById('groupNameInput').value = '';
+  document.getElementById('groupFrameworkInput').value = 'QUADAS-2';
+  document.getElementById('loadGroupNameInput').value = '';
+  document.getElementById('loadGroupFrameworkInput').value = 'QUADAS-2';
+  document.getElementById('groupDomainConfigLoadInput').value = '';
+  document.getElementById('groupStudiesLoadInput').value = '';
+  const x = document.getElementById('groupModalX');
+  const intro = document.getElementById('groupModalIntro');
+  if(forced){
+    x.style.display = 'none';
+    intro.innerHTML = '<strong>Create your first review.</strong> Each review holds a set of articles assessed with one QUADAS framework, with its own editable domains and signaling questions.';
+  } else {
+    x.style.display = 'flex';
+    intro.innerHTML = 'A review is a set of articles assessed together with the same QUADAS framework. Different reviews can use different framework versions.';
+  }
+  document.getElementById('groupModal').classList.add('open');
+}
+
+function closeGroupModal(){
+  if(!groups.length){ toast('You must create or load at least one review', 'error'); return; }
+  document.getElementById('groupModal').classList.remove('open');
+}
+
+function saveNewGroup(){
+  const name = document.getElementById('groupNameInput').value.trim();
+  if(!name){ document.getElementById('groupNameInput').focus(); toast('The review name is required', 'error'); return; }
+  const framework = document.getElementById('groupFrameworkInput').value;
+  const g = {
+    id: 'g' + (nextGroupId++), name, framework,
+    createdDate: new Date().toISOString().slice(0,10),
+    domains: defaultDomainsFor(framework), studies: [], nextId: 1, activeId: null
+  };
+  syncActiveGroup();
+  groups.push(g);
+  activeGroupId = g.id;
+  loadGroupWorking();
+  document.getElementById('groupModal').classList.remove('open');
+  render();
+  toast('Review created', 'success');
+}
+
+function loadGroupFromFiles(){
+  const domainFile = document.getElementById('groupDomainConfigLoadInput').files[0];
+  const studiesFile = document.getElementById('groupStudiesLoadInput').files[0];
+  if(!studiesFile){ toast('Please select a studies CSV file', 'error'); return; }
+  const framework = document.getElementById('loadGroupFrameworkInput').value;
+  const name = document.getElementById('loadGroupNameInput').value.trim() || 'Imported review';
+
+  const proceed = (cfg) => {
+    const reader = new FileReader();
+    reader.onload = e => {
+      try{
+        const groupDomains = (cfg && cfg.domains.length) ? cfg.domains : defaultDomainsFor(framework);
+        const gScale = framework==='Custom' ? ((cfg&&cfg.scale)||SC_Q2).map(o=>({...o})) : (framework==='QUADAS-3'?SC_Q3:SC_Q2);
+        const parsed = parseStudiesCSVWith(e.target.result, groupDomains, 1, gScale, framework);
+        const g = {
+          id: 'g' + (nextGroupId++), name, framework,
+          createdDate: new Date().toISOString().slice(0,10),
+          domains: groupDomains, studies: parsed.studies, nextId: parsed.nextId,
+          activeId: parsed.studies[0]?.id || null
+        };
+        if(framework==='Custom'){ g.scale = gScale; g.ratEnabled = !!(cfg&&cfg.ratEnabled); }
+        syncActiveGroup();
+        groups.push(g);
+        activeGroupId = g.id;
+        loadGroupWorking();
+        document.getElementById('groupModal').classList.remove('open');
+        render();
+        setTimeout(() => document.querySelector('[data-tab="eval"]').click(), 50);
+        toast(`Review loaded: ${g.studies.length} article(s)`, 'success');
+      } catch(ex){
+        toast('Error: ' + ex.message, 'error');
+      }
+    };
+    reader.readAsText(studiesFile, 'UTF-8');
+  };
+
+  if(domainFile){
+    const dReader = new FileReader();
+    dReader.onload = e => {
+      try{ proceed(parseDomainConfigCSV(e.target.result)); }
+      catch(ex){ toast('Domain config error: ' + ex.message, 'error'); }
+    };
+    dReader.readAsText(domainFile, 'UTF-8');
+  } else {
+    proceed(null);
+  }
+}
+
+function deleteGroup(id){
+  const g = groups.find(x => x.id === id); if(!g) return;
+  const gStudyCount = (g.id === activeGroupId ? studies.length : (g.studies ? g.studies.length : 0));
+  if(!confirm(`Delete review "${g.name}" and its ${gStudyCount} article(s)? This cannot be undone.`)) return;
+  const wasActive = (activeGroupId === id);
+  groups = groups.filter(x => x.id !== id);
+  if(wasActive){
+    activeGroupId = groups[0]?.id || null;
+    loadGroupWorking();
+  }
+  render();
+  toast('Review deleted', 'info');
+  if(!groups.length) openGroupModal(true);
+}
+
+function openRenameGroup(id){
+  const g = groups.find(x => x.id === id); if(!g) return;
+  editingGroupId = id;
+  document.getElementById('renameGroupInput').value = g.name;
+  document.getElementById('renameGroupModal').classList.add('open');
+  setTimeout(() => document.getElementById('renameGroupInput').focus(), 100);
+}
+
+function closeRenameGroup(){
+  document.getElementById('renameGroupModal').classList.remove('open');
+  editingGroupId = null;
+}
+
+function saveRenameGroup(){
+  const g = groups.find(x => x.id === editingGroupId); if(!g) return;
+  const val = document.getElementById('renameGroupInput').value.trim();
+  if(!val){ toast('The review name is required', 'error'); return; }
+  g.name = val;
+  closeRenameGroup();
+  render();
+  toast('Review renamed', 'success');
+}
+
+// ═══════════════════════════════════════════
+// MODAL: AÑADIR / EDITAR ARTÍCULO
+// ═══════════════════════════════════════════
+function openAddStudy(){
+  if(!currentGroup()){ openGroupModal(true); toast('Create or select a review first', 'info'); return; }
+  editingId = null;
+  document.getElementById('studyModalTitle').textContent = 'New Article';
+  document.getElementById('studyRefInput').value = '';
+  document.getElementById('studyNameInput').value = '';
+  document.getElementById('studyAuthorsInput').value = '';
+  document.getElementById('studyDoiInput').value = '';
+  document.getElementById('studyYearInput').value = new Date().getFullYear();
+  document.getElementById('studyCondInput').value = '';
+  document.getElementById('studyTestInput').value = '';
+  document.getElementById('studyModalSaveBtn').textContent = 'Save article';
+  document.getElementById('studyModal').classList.add('open');
+  setTimeout(() => document.getElementById('studyAuthorsInput').focus(), 100);
+}
+
+function openEditStudy(id){
+  const s = studies.find(x => x.id === id); if(!s) return;
+  editingId = id;
+  document.getElementById('studyModalTitle').textContent = 'Edit Article';
+  document.getElementById('studyRefInput').value = s.ref || '';
+  document.getElementById('studyNameInput').value = s.title;
+  document.getElementById('studyAuthorsInput').value = s.authors || '';
+  document.getElementById('studyDoiInput').value = s.doi || '';
+  document.getElementById('studyYearInput').value = s.year;
+  document.getElementById('studyCondInput').value = s.condition || '';
+  document.getElementById('studyTestInput').value = s.indexTest || '';
+  document.getElementById('studyModalSaveBtn').textContent = 'Save changes';
+  document.getElementById('studyModal').classList.add('open');
+  setTimeout(() => document.getElementById('studyAuthorsInput').focus(), 100);
+}
+
+function closeStudyModal(){
+  document.getElementById('studyModal').classList.remove('open');
+  editingId = null;
+}
+
+function saveStudyModal(){
+  const g=id=>document.getElementById(id).value.trim(), authors=g('studyAuthorsInput');
+  if(!authors){ document.getElementById('studyAuthorsInput').focus(); toast('Authors are required','error'); return; }
+  const f={ref:g('studyRefInput'),title:g('studyNameInput'),year:g('studyYearInput'),authors,doi:g('studyDoiInput'),condition:g('studyCondInput'),indexTest:g('studyTestInput')};
+  if(editingId){ Object.assign(studies.find(x=>x.id===editingId)||{},f); toast('Article updated','success'); }
+  else { const s=Object.assign({id:nextId++,answers:{},rob:{},app:{},notes:{},info:{},override:{}},f); studies.push(s); activeId=s.id; toast('Article added','success'); }
+  closeStudyModal(); render();
+}
+
+// ═══════════════════════════════════════════
+// EXPORTACIÓN E IMPORTACIÓN CSV DE ESTUDIOS
+// ═══════════════════════════════════════════
+// Column order per domain N:
+//   QUADAS-2: d_N_qM.., d_N_rob, d_N_rob_override, d_N_app, d_N_notes
+//   QUADAS-3: d_N_dboxK.., d_N_qM.., d_N_rob, d_N_rob_override, d_N_rob_rationale, d_N_app, d_N_app_rationale
+//   Custom:   d_N_dbox, d_N_qM.., d_N_rob, d_N_rob_override, d_N_app, d_N_notes
+// d_N_rob is the final judgment (Low/High/Unclear, II in QUADAS-3); d_N_rob_override says whether it was set manually (Yes/No).
+function csvCols(){
+  const q3=isQ3(), cu=fw()==='Custom';
+  const maxEst = q3 ? Math.max(1, ...studies.map(s=>estN(s))) : 1;
+  const c=[['ref',s=>s.ref],['authors',s=>s.authors],['title',s=>s.title],['doi',s=>s.doi],['year',s=>s.year],['condition',s=>s.condition],['index_test',s=>s.indexTest]];
+  if(maxEst>1) c.push(['estimate_count',s=>estN(s)]);
+  DOMAINS.forEach((d,i)=>{ const dn='d_'+(i+1);
+    if(q3) (d.prompts||[]).forEach((p,k)=>c.push([dn+'_dbox'+(k+1),s=>(s.info||{})[d.id+'_p'+k]]));
+    else if(cu) c.push([dn+'_dbox',s=>(s.info||{})[d.id+'_free']]);
+    if(maxEst>1){
+      for(let ei=0;ei<maxEst;ei++){
+        d.questions.forEach((q,j)=>c.push([dn+'_q'+(j+1)+'_e'+(ei+1),s=>{ const sn=estN(s); if(ei>=sn) return ''; const o=getScale().find(x=>x.k===s.answers[eK(q.id,ei,sn)]); return o?o.l:''; }]));
+      }
+      for(let ei=0;ei<maxEst;ei++){
+        c.push([dn+'_rob_e'+(ei+1),s=>{ const sn=estN(s); if(ei>=sn) return ''; const v=s.rob[eK(d.id,ei,sn)]; return v?jl(v):''; }]);
+      }
+    } else {
+      d.questions.forEach((q,j)=>c.push([dn+'_q'+(j+1),s=>{ const o=getScale().find(x=>x.k===s.answers[q.id]); return o?o.l:''; }]));
+      c.push([dn+'_rob',s=>{ const v=s.rob[d.id]; return v?jl(v):''; }]);
+    }
+    c.push([dn+'_rob_override',s=>isOv(s,d.id)?'Yes':'No']);
+    if(q3) c.push([dn+'_rob_rationale',s=>s.notes[d.id]]);
+    if(d.hasApplicability){
+      if(maxEst>1){ for(let ei=0;ei<maxEst;ei++){ c.push([dn+'_app_e'+(ei+1),s=>{ const sn=estN(s); if(ei>=sn) return ''; return s.app[eK(d.id,ei,sn)]||''; }]); } }
+      else { c.push([dn+'_app',s=>s.app[d.id]]); }
+    }
+    if(q3){ if(d.hasApplicability) c.push([dn+'_app_rationale',s=>(s.info||{})[d.id+'_app']]); }
+    else c.push([dn+'_notes',s=>s.notes[d.id]]); });
+  if(ratOn()) c.push(['rationale',s=>s.rationale]);
+  return c;
+}
+
+function getTemplateCSV(){ return csvCols().map(x=>x[0]).join(','); }
+
+// Manual overrides that have no written justification (shown as a warning when exporting)
+function undocumentedOverrides(){
+  const out=[];
+  studies.forEach(s=>DOMAINS.forEach((d,i)=>{ if(isOv(s,d.id)&&!(s.notes[d.id]||'').trim()) out.push(studyLabel(s)+' (D'+(i+1)+')'); }));
+  return out;
+}
+function warnOverrides(){
+  const u=undocumentedOverrides();
+  if(u.length) toast(`${u.length} manual override(s) without justification: ${u.slice(0,3).join('; ')}${u.length>3?'…':''}`,'error');
+}
+
+function downloadTemplate(){
+  const csv = getTemplateCSV();
+  const blob = new Blob(['\uFEFF'+csv], {type:'text/csv;charset=utf-8;'});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a'); a.href=url; a.download=`${verSlug()}_${groupSlug()}_template.csv`; a.click();
+  URL.revokeObjectURL(url);
+  toast('CSV template downloaded', 'success');
+}
+
+function exportCSV(){
+  if(!studies.length){ toast('No articles to export', 'error'); return; }
+  warnOverrides();
+  const c=csvCols(), esc=v=>`"${(v||'').toString().replace(/"/g,'""')}"`;
+  const rows=[c.map(x=>x[0]).join(','), ...studies.map(s=>c.map(x=>esc(x[1](s))).join(','))];
+  const blob=new Blob(['\uFEFF'+rows.join('\n')],{type:'text/csv;charset=utf-8;'});
+  const url=URL.createObjectURL(blob), a=document.createElement('a'); a.href=url; a.download=`${verSlug()}_${groupSlug()}_studies.csv`; a.click(); URL.revokeObjectURL(url);
+  toast('CSV exported','success');
+}
+
+// ═══════════════════════════════════════════
+// EXPORTACIÓN A EXCEL
+// ═══════════════════════════════════════════
+function exportExcel(){
+  if(!studies.length){ toast('No articles to export', 'error'); return; }
+  if(typeof XLSX === 'undefined'){ toast('XLSX library unavailable', 'error'); return; }
+
+  const wb = XLSX.utils.book_new();
+  warnOverrides();
+  const lbl = v => v==='low'?'Low risk':v==='high'?'High risk':v==='unclear'?(isQ3()?'Insufficient information (II)':'Unclear'):'Not evaluated';
+  const rl = (s,d) => lbl(s.rob[d.id]) + (isOv(s,d.id) ? ' (manual)' : '');
+  const qLbl = v => { const o=getScale().find(x=>x.k===v); return o?o.l:'Not answered'; };
+
+  const maxEst = isQ3() ? Math.max(1,...studies.map(s=>estN(s))) : 1;
+  const sumHeader = ['Ref','Title','Authors','DOI','Year'];
+  if(maxEst>1) sumHeader.push('Estimates');
+  DOMAINS.forEach((d,di) => {
+    if(maxEst>1){ for(let ei=0;ei<maxEst;ei++){ sumHeader.push(`D${di+1} RoB E${ei+1}`); if(d.hasApplicability) sumHeader.push(`D${di+1} App E${ei+1}`); } }
+    else { sumHeader.push(`D${di+1} RoB`); if(d.hasApplicability) sumHeader.push(`D${di+1} Appl.`); }
+  });
+  sumHeader.push('% Complete');
+  const aq = allQuestions();
+  const sumRows = [sumHeader, ...studies.map(s => {
+    const sn=estN(s); let ans=0; if(sn>1){ for(let ei=0;ei<sn;ei++) aq.forEach(q=>{ if(s.answers[eK(q.id,ei,sn)]!=null) ans++; }); } else { ans=aq.filter(q=>s.answers[q.id]!=null).length; }
+    const pct = (aq.length*sn) ? Math.round(ans/(aq.length*sn)*100)+'%' : '0%';
+    const row = [s.ref||'', s.title, s.authors||'', s.doi||'', s.year];
+    if(maxEst>1) row.push(sn);
+    DOMAINS.forEach(d => {
+      if(maxEst>1){ for(let ei=0;ei<maxEst;ei++){ if(sn>1&&ei<sn){ row.push(lbl(s.rob[eK(d.id,ei,sn)])); if(d.hasApplicability) row.push(lbl(s.app[eK(d.id,ei,sn)])); } else if(sn===1&&ei===0){ row.push(rl(s,d)); if(d.hasApplicability) row.push(lbl(s.app[d.id])); } else { row.push(''); if(d.hasApplicability) row.push(''); } } }
+      else { row.push(rl(s,d)); if(d.hasApplicability) row.push(lbl(s.app[d.id])); }
+    });
+    row.push(pct);
+    return row;
+  })];
+  const ws1 = XLSX.utils.aoa_to_sheet(sumRows);
+  ws1['!cols'] = [{wch:8},{wch:26},{wch:20},{wch:16},{wch:6},...Array(DOMAINS.reduce((a,d)=>a+(d.hasApplicability?2:1),0)).fill({wch:14}),{wch:12}];
+  XLSX.utils.book_append_sheet(wb, ws1, 'Summary');
+
+  const detHeader = ['Ref','Title','Authors','DOI','Year', ...aq.map(qCode)];
+  DOMAINS.forEach((d,di) => { detHeader.push(`D${di+1} RoB`); if(d.hasApplicability) detHeader.push(`D${di+1} Appl.`); });
+  DOMAINS.forEach((d,di) => detHeader.push(`Notes D${di+1}`));
+  const detRows = [detHeader, ...studies.map(s => {
+    const row = [s.ref||'', s.title, s.authors||'', s.doi||'', s.year, ...aq.map(q => qLbl(s.answers[q.id]))];
+    DOMAINS.forEach(d => { row.push(rl(s,d)); if(d.hasApplicability) row.push(lbl(s.app[d.id])); });
+    DOMAINS.forEach(d => row.push(s.notes[d.id]||''));
+    return row;
+  })];
+  const ws2 = XLSX.utils.aoa_to_sheet(detRows);
+  ws2['!cols'] = Array(detHeader.length).fill({wch:16});
+  XLSX.utils.book_append_sheet(wb, ws2, 'Detailed Questions');
+
+  const cg = currentGroup();
+  const meta = [
+    ['Tool',`QUADAS ${APP_VERSION} (multi-framework, reviews)`],
+    ['Workspace', project.name||''],
+    ['Created', project.createdDate||''],
+    ['Review', cg ? cg.name : ''],
+    ['QUADAS framework', cg ? cg.framework : ''],
+    ['Export date', new Date().toLocaleDateString('en-US',{year:'numeric',month:'long',day:'numeric'})],
+    ['Total articles (this review)', studies.length],
+    ['Total domains (this review)', DOMAINS.length],
+    ['Manual risk-of-bias overrides', studies.reduce((a,s)=>a+DOMAINS.filter(d=>isOv(s,d.id)).length,0) + ' (marked "(manual)"; see the *_rob_override columns in Full data)'],
+    ['Reference (QUADAS-2)','Whiting PF et al. Ann Intern Med. 2011;155(8):529-536. doi:10.7326/0003-4819-155-8-201110180-00009'],
+    ['Reference (QUADAS-3)','Whiting PF et al. Ann Intern Med. 2026;179(4):548-555. doi:10.7326/ANNALS-25-02104'],
+  ];
+  const ws3 = XLSX.utils.aoa_to_sheet(meta);
+  ws3['!cols'] = [{wch:24},{wch:50}];
+  XLSX.utils.book_append_sheet(wb, ws3, 'Metadata');
+
+  const fc = csvCols();
+  const wsF = XLSX.utils.aoa_to_sheet([fc.map(x=>x[0]), ...studies.map(s => fc.map(x => x[1](s) || ''))]);
+  wsF['!cols'] = fc.map(x => ({wch: /dbox|notes|rationale/.test(x[0]) ? 40 : 14}));
+  XLSX.utils.book_append_sheet(wb, wsF, 'Full data');
+
+  XLSX.writeFile(wb, `${verSlug()}_${groupSlug()}_evaluations.xlsx`);
+  toast('Excel file exported (4 sheets)', 'success');
+}
+
+// ═══════════════════════════════════════════
+// CSV DE CONFIGURACIÓN DE DOMINIOS
+// ═══════════════════════════════════════════
+function scaleToStr(sc){ return sc.map(o=>o.l.replace(/[:|]/g,' ')+':'+o.c).join('|'); }
+function scaleFromStr(str){
+  const out=[], pool=[...SC_Q2,...SC_Q3], used={};
+  (str||'').split('|').forEach(part=>{
+    const i=part.lastIndexOf(':'); if(i<1) return;
+    let l=part.slice(0,i).trim(); const c=part.slice(i+1).trim().toLowerCase();
+    if(!l||!['low','high','unclear'].includes(c)) return;
+    if(l.toLowerCase()==='uncertain') l='Unclear';
+    const pre=pool.find(o=>o.l.toLowerCase()===l.toLowerCase()&&o.c===c);
+    let k=pre?pre.k:'o_'+(l.toLowerCase().replace(/[^a-z0-9]+/g,'')||'x');
+    while(used[k]) k+='_';
+    used[k]=1; out.push({k,l,c});
+  });
+  return out.length>=2?out:null;
+}
+function getDomainConfigCSV(){
+  const esc = v => `"${(v||'').toString().replace(/"/g,'""')}"`;
+  const cust = fw()==='Custom', sc = cust ? scaleToStr(custScale()) : '';
+  const rows = [['domain_order','domain_id','domain_name','has_applicability','question_id','question_text','domain_note','risk_label','app_label','app_prompt','info_prompts','answer_options','rationale_enabled'].join(',')];
+  DOMAINS.forEach((d, di) => {
+    const ap=d.hasApplicability?'yes':'no';
+    const extra=[esc(d.note),esc(d.riskLabel),esc(d.appLabel),esc(d.appPrompt),esc((d.prompts||[]).join(' || ')),esc(sc),(cust&&currentGroup().ratEnabled)?'yes':'no'];
+    if(!d.questions.length) rows.push([di+1,esc(d.id),esc(d.name),ap,'','',...extra].join(','));
+    else d.questions.forEach(q => rows.push([di+1,esc(d.id),esc(d.name),ap,esc(q.id),esc(q.text),...extra].join(',')));
+  });
+  return rows.join('\n');
+}
+
+function downloadDomainConfig(){
+  if(!DOMAINS.length){ toast('No domains to export', 'error'); return; }
+  const csv = getDomainConfigCSV();
+  const blob = new Blob(['\uFEFF'+csv], {type:'text/csv;charset=utf-8;'});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a'); a.href=url; a.download=`${verSlug()}_${groupSlug()}_domain_config.csv`; a.click();
+  URL.revokeObjectURL(url);
+  toast('Domain configuration downloaded', 'success');
+}
+
+function parseDomainConfigCSV(text){
+  const lines = parseCSVRows(text);
+  if(lines.length < 2) throw new Error('The domain file needs a header row and at least one data row.');
+  const header = lines[0].map(h => h.trim().toLowerCase());
+  const findH = (...names) => header.findIndex(h => names.includes(h));
+  const iId = findH('domain_id','id_dominio'), iName = findH('domain_name','nombre_dominio');
+  const iApp = findH('has_applicability','tiene_aplicabilidad','aplicabilidad');
+  const iQId = findH('question_id','id_pregunta'), iQText = findH('question_text','texto_pregunta','pregunta');
+  const iNote = findH('domain_note'), iRisk = findH('risk_label'), iAL = findH('app_label'), iAP = findH('app_prompt'), iPr = findH('info_prompts'), iSc = findH('answer_options'), iRat = findH('rationale_enabled');
+  if(iId < 0 || iName < 0) throw new Error('Missing the "domain_id" or "domain_name" column.');
+  const g=(vals,i)=>i>=0?(vals[i]||'').trim():'';
+  const map = {}; const order = []; let scale=null, ratEnabled=false;
+  for(let i=1; i<lines.length; i++){
+    const vals = lines[i];
+    const did = g(vals,iId); if(!did) continue;
+    if(!map[did]){
+      const appRaw = g(vals,iApp).toLowerCase();
+      const d = { id:did, name:g(vals,iName)||did, hasApplicability:!(appRaw==='no'||appRaw==='false'||appRaw==='0'), questions:[] };
+      if(g(vals,iNote)) d.note=g(vals,iNote);
+      if(g(vals,iRisk)) d.riskLabel=g(vals,iRisk);
+      if(g(vals,iAL)) d.appLabel=g(vals,iAL);
+      if(g(vals,iAP)) d.appPrompt=g(vals,iAP);
+      if(g(vals,iPr)) d.prompts=g(vals,iPr).split('||').map(x=>x.trim()).filter(Boolean);
+      map[did] = d; order.push(did);
+    }
+    if(!scale && g(vals,iSc)) scale=scaleFromStr(g(vals,iSc));
+    if(['yes','true','1'].includes(g(vals,iRat).toLowerCase())) ratEnabled=true;
+    const qid = g(vals,iQId), qtext = g(vals,iQText);
+    if(qid && qtext) map[did].questions.push({ id:qid, text:qtext });
+  }
+  const result = order.map(id => map[id]);
+  if(!result.length) throw new Error('No valid domains found in the file.');
+  return { domains: result, scale, ratEnabled };
+}
+
+// Moves the saved answers/judgments of every article to the ids of a newly loaded configuration (matched by position)
+function remapStudyData(oldD, newD){
+  const dm={}, qm={};
+  newD.forEach((nd,i)=>{ const od=oldD[i]; if(!od) return; dm[od.id]=nd.id; od.questions.forEach((oq,j)=>{ if(nd.questions[j]) qm[oq.id]=nd.questions[j].id; }); });
+  const mv=(src,map)=>{ const out={}; Object.keys(src||{}).forEach(k=>{ if(map[k]!==undefined) out[map[k]]=src[k]; }); Object.keys(src||{}).forEach(k=>{ if(map[k]===undefined && !(k in out)) out[k]=src[k]; }); return out; };
+  studies.forEach(s=>{
+    s.rob=mv(s.rob,dm); s.override=mv(s.override,dm); s.app=mv(s.app,dm); s.notes=mv(s.notes,dm); s.answers=mv(s.answers,qm);
+    const inf={}; Object.keys(s.info||{}).forEach(k=>{ const m=k.match(/^(.*?)(_free|_app|_p\d+)$/); const nk=(m&&dm[m[1]]!==undefined)?dm[m[1]]+m[2]:k; inf[nk]=s.info[k]; }); s.info=inf;
+  });
+}
+
+function handleDomainConfigUpload(ev){
+  const file = ev.target.files[0]; if(!file) return;
+  const reader = new FileReader();
+  reader.onload = e => {
+    try{
+      const cfg = parseDomainConfigCSV(e.target.result);
+      remapStudyData(DOMAINS, cfg.domains);
+      DOMAINS = cfg.domains;
+      if(fw()==='Custom'){ if(cfg.scale) currentGroup().scale = cfg.scale; currentGroup().ratEnabled = !!cfg.ratEnabled; }
+      render();
+      toast('Domain configuration imported', 'success');
+    } catch(ex){
+      toast('Error: ' + ex.message, 'error');
+    }
+    ev.target.value = '';
+  };
+  reader.readAsText(file, 'UTF-8');
+}
+
+// ═══════════════════════════════════════════
+// IMPORTACIÓN CSV DE ESTUDIOS
+// ═══════════════════════════════════════════
+function openImport(){
+  if(!currentGroup()){ openGroupModal(true); toast('Create or select a review first', 'info'); return; }
+  pendingCSV = null;
+  document.getElementById('importErr').style.display = 'none';
+  document.getElementById('importPreview').style.display = 'none';
+  document.getElementById('importConfirmBtn').disabled = true;
+  document.getElementById('csvInput').value = '';
+  document.getElementById('uzIcon').textContent = '';
+  document.getElementById('uzText').innerHTML = 'Drag your CSV here or <strong>click to select</strong>';
+  document.getElementById('csvSamplePreview').textContent = getTemplateCSV().split('\n').slice(0,2).join('\n');
+  document.getElementById('importModal').classList.add('open');
+}
+
+function closeImport(){ document.getElementById('importModal').classList.remove('open'); pendingCSV = null; }
+
+function parseCSVRows(text){
+  text=String(text||'').replace(/^\uFEFF/,'');
+  const first=text.split(/\r?\n/)[0]||'';
+  const delim=((first.match(/;/g)||[]).length>(first.match(/,/g)||[]).length)?';':',';
+  const rows=[]; let row=[], cur='', q=false;
+  for(let i=0;i<text.length;i++){
+    const c=text[i];
+    if(q){ if(c==='"'){ if(text[i+1]==='"'){ cur+='"'; i++; } else q=false; } else cur+=c; }
+    else if(c==='"') q=true;
+    else if(c===delim){ row.push(cur); cur=''; }
+    else if(c==='\n'||c==='\r'){ if(c==='\r'&&text[i+1]==='\n') i++; row.push(cur); cur=''; rows.push(row); row=[]; }
+    else cur+=c;
+  }
+  if(cur!==''||row.length){ row.push(cur); rows.push(row); }
+  return rows.filter(r=>r.some(x=>x.trim()));
+}
+
+function parseCSVLine(line){
+  const r=[]; let cur=''; let q=false;
+  for(let i=0;i<line.length;i++){
+    const c=line[i];
+    if(c==='"'){ if(q && line[i+1]==='"'){ cur+='"'; i++; } else q=!q; }
+    else if(c===',' && !q){ r.push(cur); cur=''; }
+    else cur+=c;
+  }
+  r.push(cur); return r;
+}
+
+function normalizeRoB(v){
+  v=(v||'').toLowerCase().trim();
+  if(['low','bajo','baja','b','l'].includes(v)) return 'low';
+  if(['high','alto','alta','a','h'].includes(v)) return 'high';
+  if(['unclear','uncertain','ii','insufficient information','poco claro','u','?','c'].includes(v)) return 'unclear';
+  return null;
+}
+
+function normalizeQ(v){
+  v=(v||'').toLowerCase().trim();
+  if(['yes','y','si','sí','s'].includes(v)) return 'yes';
+  if(['probably yes','py'].includes(v)) return 'py';
+  if(['no','n'].includes(v)) return 'no';
+  if(['probably no','pn'].includes(v)) return 'pn';
+  if(['no information','ni'].includes(v)) return 'ni';
+  if(['insufficient information','ii'].includes(v)) return 'ii';
+  if(['unclear','uncertain','poco claro','u','?'].includes(v)) return 'unclear';
+  return undefined;
+}
+
+function parseStudiesCSVWith(text, domainsList, startId, scale, fwk){
+  scale=scale||getScale(); const fwn=fwk||fw(), q3p=fwn==='QUADAS-3', q2p=fwn==='QUADAS-2';
+  const lines=parseCSVRows(text);
+  if(lines.length<2) throw new Error('The file needs a header row and at least one data row.');
+  const header=lines[0].map(x=>x.trim().toLowerCase());
+  const fi=(...n)=>{ for(const x of n){ const i=header.indexOf(x.toLowerCase()); if(i>=0) return i; } return -1; };
+  const I={ref:fi('ref'),title:fi('title','titulo','título','estudio'),authors:fi('authors','autores'),doi:fi('doi'),year:fi('year','año'),condition:fi('condition','condicion'),test:fi('index_test','prueba_indice'),rat:fi('rationale'),estCount:fi('estimate_count')};
+  if(I.authors<0&&I.title<0) throw new Error('Column "authors" not found. Download the template.');
+  const get=(v,i)=>i>=0&&v[i]!==undefined?v[i].trim():'';
+  const has=x=>header.includes(x);
+  const yes=x=>['yes','y','true','1','si','sí'].includes((x||'').toLowerCase());
+  // Detect max estimates in CSV headers
+  let csvMaxEst=1;
+  if(q3p){ for(let e=2;e<=10;e++) if(header.some(h=>h.endsWith('_e'+e))) csvMaxEst=e; }
+  let id=startId; const out=[];
+  for(let r=1;r<lines.length;r++){
+    const v=lines[r]; if(v.every(x=>!x.trim())) continue;
+    const authors=get(v,I.authors), title=get(v,I.title); if(!authors&&!title) continue;
+    const ec=parseInt(get(v,I.estCount))||1;
+    const s={id:id++,ref:get(v,I.ref),title,authors,doi:get(v,I.doi),year:get(v,I.year),condition:get(v,I.condition),indexTest:get(v,I.test),rationale:get(v,I.rat),rob:{},app:{},answers:{},notes:{},info:{},override:{}};
+    if(q3p&&ec>1) s.estimateCount=ec;
+    domainsList.forEach((d,i)=>{ const dn='d_'+(i+1);
+      // Legacy and single-estimate applicability
+      if(csvMaxEst<=1){
+        if(d.hasApplicability){ const a=normalizeRoB(get(v,fi(dn+'_app',d.id+'_applicability'))); if(a) s.app[d.id]=a; }
+      } else {
+        for(let ei=0;ei<csvMaxEst;ei++){
+          if(d.hasApplicability){ const a=normalizeRoB(get(v,fi(dn+'_app_e'+(ei+1)))); if(a&&ei<ec) s.app[eK(d.id,ei,ec)]=a; }
+        }
+        // Fallback: single _app column for backward compat
+        if(!Object.keys(s.app).some(k=>k.startsWith(d.id))&&d.hasApplicability){ const a=normalizeRoB(get(v,fi(dn+'_app'))); if(a) s.app[d.id]=a; }
+      }
+      // Files made before v6.4 have only 3 QUADAS-2 D4 questions
+      const legacyD4 = q2p && d.questions.some(q=>q.id==='q4_4') && !has(dn+'_q'+d.questions.length) && has(dn+'_q'+(d.questions.length-1));
+      if(csvMaxEst>1&&ec>1){
+        // Multi-estimate question parsing
+        for(let ei=0;ei<ec;ei++){
+          d.questions.forEach((q,j)=>{ const x=ansKey(get(v,fi(dn+'_q'+(j+1)+'_e'+(ei+1))),scale); if(x) s.answers[eK(q.id,ei,ec)]=x; });
+        }
+        // Per-estimate RoB
+        for(let ei=0;ei<ec;ei++){
+          const robRaw=get(v,fi(dn+'_rob_e'+(ei+1))), robJ=normalizeRoB(robRaw);
+          // Per-estimate rob values are recalculated, but store if present
+        }
+      } else {
+        // Single-estimate parsing (backward compatible)
+        (legacyD4 ? d.questions.filter(q=>q.id!=='q4_4') : d.questions).forEach((q,j)=>{ const x=ansKey(get(v,fi(dn+'_q'+(j+1),q.id)),scale); if(x) s.answers[q.id]=x; });
+      }
+      // Description boxes
+      (d.prompts||[]).forEach((p,k)=>{ const t=get(v,fi(dn+'_dbox'+(k+1),dn+'_info'+(k+1))); if(t) s.info[d.id+'_p'+k]=t; });
+      const fr=get(v,fi(dn+'_dbox',dn+'_info')); if(fr) s.info[d.id+'_free']=fr;
+      const an=get(v,fi(dn+'_app_rationale',dn+'_app_notes')); if(an) s.info[d.id+'_app']=an;
+      // Risk of bias override (applies to combined)
+      const robRaw=get(v,fi(dn+'_rob')), robJ=normalizeRoB(robRaw);
+      if(yes(get(v,fi(dn+'_rob_override')))) s.override[d.id]=robJ||'';
+      let nt;
+      if(q3p){ const ir=fi(dn+'_rob_rationale'); if(ir>=0) nt=get(v,ir); else { nt=get(v,fi(dn+'_notes')); if(!nt&&robRaw&&!robJ) nt=robRaw; } }
+      else nt=get(v,fi(dn+'_notes','notes_'+d.id));
+      if(nt) s.notes[d.id]=nt; });
+    out.push(s);
+  }
+  if(!out.length) throw new Error('No valid data rows found.');
+  return { studies: out, nextId: id };
+}
+
+function parseStudiesCSV(text){
+  const r = parseStudiesCSVWith(text, DOMAINS, nextId);
+  nextId = r.nextId;
+  return r.studies;
+}
+
+function handleCSVFile(ev){
+  const file = ev.target.files[0]; if(!file) return;
+  const err = document.getElementById('importErr');
+  const prev = document.getElementById('importPreview');
+  err.style.display = 'none'; prev.style.display = 'none';
+  document.getElementById('importConfirmBtn').disabled = true;
+  pendingCSV = null;
+
+  const reader = new FileReader();
+  reader.onload = e => {
+    try{
+      const parsed = parseStudiesCSV(e.target.result); parsed.forEach(recalcRoB);
+      pendingCSV = parsed;
+      let html = `<div class="ip-title">✓ ${parsed.length} article${parsed.length>1?'s':''} detected</div>`;
+      parsed.forEach(s => {
+        const dots = DOMAINS.map(d => {
+          const v = s.rob[d.id];
+          const col = v==='low'?'#166534':v==='high'?'#991b1b':v==='unclear'?'#92400e':'#c8bfb0';
+          return `<span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:${col};margin-right:2px"></span>`;
+        }).join('');
+        html += `<div class="ip-row">${s.ref?`<span style="color:var(--accent);font-family:'IBM Plex Mono',monospace;font-size:10px">${escapeHtml(s.ref)}</span>`:''}<span class="ip-name">${escapeHtml(dispName(s))}</span><span>${escapeHtml(s.year)}</span><span>${dots}</span></div>`;
+      });
+      prev.innerHTML = html; prev.style.display = 'block';
+      document.getElementById('importConfirmBtn').disabled = false;
+      document.getElementById('uzIcon').textContent = '';
+      document.getElementById('uzText').innerHTML = `<strong>${escapeHtml(file.name)}</strong> ready to import`;
+    } catch(ex){
+      err.textContent = '⚠ ' + ex.message; err.style.display = 'block';
+      document.getElementById('uzIcon').textContent = '';
+    }
+  };
+  reader.readAsText(file, 'UTF-8');
+}
+
+function confirmImport(){
+  if(!pendingCSV) return;
+  let added = 0, updated = 0;
+  const nm=v=>(v||'').toString().trim().toLowerCase();
+  const same=(x,y)=>nm(dispName(x))===nm(dispName(y)) && nm(x.ref)===nm(y.ref) && nm(x.title)===nm(y.title) && nm(x.year)===nm(y.year);
+  const before=studies.slice(), used=new Set();
+  pendingCSV.forEach(inc => {
+    const ex = before.find(s => !used.has(s.id) && same(s,inc));
+    if(ex){
+      used.add(ex.id);
+      Object.assign(ex, { override:inc.override, info:inc.info, rationale:inc.rationale||ex.rationale, rob:inc.rob, app:inc.app, answers:inc.answers, notes:inc.notes, condition:inc.condition, indexTest:inc.indexTest, ref:inc.ref||ex.ref, authors:inc.authors||ex.authors, doi:inc.doi||ex.doi });
+      updated++;
+    } else { studies.push(inc); added++; }
+  });
+  if(!activeId && studies.length) activeId = studies[0].id;
+  closeImport();
+  render();
+  setTimeout(() => document.querySelector('[data-tab="chart"]').click(), 200);
+  toast(`Imported: ${added} new, ${updated} updated`, 'success');
+}
+
+// ═══════════════════════════════════════════
+// EXPORTACIÓN GRÁFICA: SEMÁFORO SVG / PNG
+// ═══════════════════════════════════════════
+function buildTrafficLightSVG(forExport){
+  const q3=isQ3(), cols=getChartCols(), F='600 12px Arial', pad=8, cw=34, secH=24, nr=cols.filter(c=>c.t==='rob'||c.t==='orob').length, sr=ratOn()&&showRat, RW=sr?250:0;
+  const labs=studies.map(studyLabel);
+  const nameW=Math.min(320,Math.ceil(Math.max(60,...labs.map(l=>tw(l,F))))+18);
+  const lh=Math.min(150,Math.ceil(Math.max(...cols.map(c=>tw(c.label,'11px Arial'))))+14);
+  const rat=studies.map(s=>sr?wrapTxt(s.rationale,'11px Arial',RW-14):[]);
+  const rhs=studies.map((s,i)=>Math.max(30,rat[i].length*14+12));
+  const x0=pad+nameW, top=pad+secH+lh, bot=top+rhs.reduce((a,b)=>a+b,0), xr=x0+cols.length*cw;
+  const legItems=[['low','Low risk'],['unclear',q3?'Insufficient information (II)':'Unclear'],['high','High risk'],[null,'Not evaluated']].filter(x=>!forExport||x[0]);
+  const legW=pad+8+legItems.reduce((a,[v,l])=>a+23+tw(l,'11px Arial')+24,0);
+  const legH=40, W=Math.ceil(Math.max(xr+RW+pad,legW)), H=bot+legH+pad;
+  let s=`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" font-family="Arial,Helvetica,sans-serif"><rect width="${W}" height="${H}" fill="#fff"/>`;
+  [['Risk of bias',0,nr],['Applicability concerns',nr,cols.length-nr]].forEach(([t,a,n])=>{ if(n<1) return; s+=`<text x="${x0+(a+n/2)*cw}" y="${pad+15}" text-anchor="middle" font-size="12" font-weight="bold" fill="#222">${t}</text><line x1="${x0+a*cw+3}" x2="${x0+(a+n)*cw-3}" y1="${pad+secH-3}" y2="${pad+secH-3}" stroke="#222"/>`; });
+  s+=`<text x="${pad}" y="${top-8}" font-size="12" font-weight="bold" fill="#222">Study</text>`;
+  if(sr) s+=`<text x="${xr+8}" y="${top-8}" font-size="12" font-weight="bold" fill="#222">Rationale</text>`;
+  cols.forEach((c,i)=>{ s+=`<text transform="translate(${x0+i*cw+cw/2+4},${top-6}) rotate(-90)" font-size="11" fill="#333"${c.t[0]==='o'?' font-weight="bold"':''}>${escXml(fit(c.label,'11px Arial',lh-10))}</text>`; });
+  for(let i=0;i<=cols.length;i++){ const x=x0+i*cw, sec=i===nr&&cols.length>nr; s+=`<line x1="${x}" x2="${x}" y1="${top}" y2="${bot}" stroke="${sec?'#555':'#d0d5db'}" stroke-width="${sec?1.5:1}"/>`; }
+  let y=top;
+  studies.forEach((st,r)=>{ const rh=rhs[r];
+    s+=`<line x1="${pad}" x2="${W-pad}" y1="${y}" y2="${y}" stroke="#d0d5db"/><text x="${pad}" y="${y+rh/2+4}" font-size="12" font-weight="600" fill="#222">${escXml(fit(labs[r],F,nameW-14))}</text>`;
+    cols.forEach((c,i)=>{ s+=dot(x0+i*cw+cw/2,y+rh/2,colVal(st,c),12); });
+    rat[r].forEach((l,k)=>{ s+=`<text x="${xr+8}" y="${y+16+k*14}" font-size="11" fill="#333">${escXml(l)}</text>`; });
+    y+=rh; });
+  s+=`<line x1="${pad}" x2="${W-pad}" y1="${bot}" y2="${bot}" stroke="#d0d5db"/>`;
+  let lx=pad+8; legItems.forEach(([v,l])=>{ s+=dot(lx+9,bot+22,v,9)+`<text x="${lx+23}" y="${bot+26}" font-size="11" fill="#333">${l}</text>`; lx+=23+tw(l,'11px Arial')+24; });
+  return s+'</svg>';
+}
+
+function escXml(str){
+  return (str==null?'':str.toString()).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+}
+
+function downloadChartSVG(){
+  if(!studies.length){ toast('No articles to export', 'error'); return; }
+  const svg = buildTrafficLightSVG(true);
+  const blob = new Blob([svg], {type:'image/svg+xml'});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a'); a.href=url; a.download=`${verSlug()}_${groupSlug()}_traffic_light.svg`; a.click();
+  URL.revokeObjectURL(url);
+  toast('SVG downloaded', 'success');
+}
+
+function downloadChartPNG(){
+  if(!studies.length){ toast('No articles to export', 'error'); return; }
+  svgToPNG(buildTrafficLightSVG(true), `${verSlug()}_${groupSlug()}_traffic_light.png`);
+}
+
+// ═══════════════════════════════════════════
+// EXPORTACIÓN GRÁFICA: BARRAS SVG / PNG
+// ═══════════════════════════════════════════
+function buildBarChartSVG(title,data){
+  const F='12px Arial', pad=10, lw=Math.min(180,Math.ceil(Math.max(60,...data.map(d=>tw(d.name,F))))+14), bw=300, rh=44, bh=22, top=34;
+  const x0=pad+lw, ay=top+data.length*rh, W=x0+bw+pad+14, H=ay+58;
+  let s=`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" font-family="Arial,Helvetica,sans-serif"><rect width="${W}" height="${H}" fill="#fff"/>`;
+  s+=`<text x="${x0+bw/2}" y="20" text-anchor="middle" font-size="14" font-weight="bold" fill="#222">${escXml(title)}</text>`;
+  [0,20,40,60,80,100].forEach(p=>{ const x=x0+p/100*bw; s+=`<line x1="${x}" x2="${x}" y1="${top}" y2="${ay+4}" stroke="#e3e6ea"/><text x="${x}" y="${ay+18}" text-anchor="middle" font-size="11" fill="#555">${p}%</text>`; });
+  [...data].reverse().forEach((d,i)=>{
+    const y=top+i*rh+(rh-bh)/2, n=d.counts.high+d.counts.unclear+d.counts.low, ly=y+bh/2+4;
+    s+=`<text x="${x0-8}" y="${ly}" text-anchor="end" font-size="12" fill="#222">${escXml(fit(d.name,F,lw-12))}</text>`;
+    if(!n){ s+=`<text x="${x0+8}" y="${ly}" font-size="11" fill="#888">no data</text>`; return; }
+    let x=x0; ['high','unclear','low'].forEach(k=>{ const w=d.counts[k]/n*bw; if(w>0){ s+=`<rect x="${x}" y="${y}" width="${w}" height="${bh}" fill="${TL[k]}"><title>${k}: ${d.counts[k]} of ${n}</title></rect>`; x+=w; } });
+  });
+  s+=`<line x1="${x0}" x2="${x0}" y1="${top}" y2="${ay+4}" stroke="#888"/>`;
+  [['high','High'],['unclear',isQ3()?'II':'Unclear'],['low','Low']].forEach(([k,l],i)=>{ const lx=x0+bw/2-100+i*76; s+=`<rect x="${lx}" y="${ay+34}" width="10" height="10" fill="${TL[k]}"/><text x="${lx+15}" y="${ay+43}" font-size="11" fill="#333">${l}</text>`; });
+  return s+'</svg>';
+}
+
+function downloadBarChart(type, format){
+  if(!studies.length){ toast('No articles to export', 'error'); return; }
+  const data = getBarChartData(type);
+  if(!data.length){ toast('No applicable domains for this chart', 'error'); return; }
+  const title = type === 'rob' ? 'Risk of bias' : 'Applicability concerns';
+  const svg = buildBarChartSVG(title, data, studies.length);
+  const fname = `${verSlug()}_${groupSlug()}_summary_${type}.${format}`;
+  if(format === 'svg'){
+    const blob = new Blob([svg], {type:'image/svg+xml'});
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a'); a.href=url; a.download=fname; a.click();
+    URL.revokeObjectURL(url);
+    toast('SVG downloaded', 'success');
+  } else {
+    svgToPNG(svg, fname);
+  }
+}
+
+function svgToPNG(svgString, filename){
+  const img = new Image();
+  const blob = new Blob([svgString], {type:'image/svg+xml;charset=utf-8'});
+  const url = URL.createObjectURL(blob);
+  img.onload = () => {
+    const canvas = document.createElement('canvas');
+    canvas.width  = img.width * 2;
+    canvas.height = img.height * 2;
+    const ctx = canvas.getContext('2d');
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.scale(2, 2);
+    ctx.drawImage(img, 0, 0);
+    URL.revokeObjectURL(url);
+    canvas.toBlob(b => {
+      const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = filename; a.click();
+    }, 'image/png');
+    toast('PNG downloaded (2x resolution)', 'success');
+  };
+  img.src = url;
+}
+
+function printReport(){ window.print(); }
+
+// ═══════════════════════════════════════════
+// NOTIFICACIONES (TOAST)
+// ═══════════════════════════════════════════
+function toast(msg, type){
+  type = type || 'info';
+  const container = document.getElementById('toastContainer');
+  const el = document.createElement('div');
+  el.className = `toast ${type}`;
+  const icons = {success:'✓',error:'✕',info:'ℹ'};
+  el.innerHTML = `<span>${icons[type]||'ℹ'}</span><span>${escapeHtml(msg)}</span>`;
+  container.appendChild(el);
+  setTimeout(() => { el.classList.add('out'); setTimeout(() => el.remove(), 220); }, 3000);
+}
+
+// ═══════════════════════════════════════════
+// ATAJOS DE TECLADO Y EVENTOS
+// ═══════════════════════════════════════════
+document.addEventListener('keydown', e => {
+  if(e.key === 'Escape') document.querySelectorAll('.modal-overlay.open').forEach(m => {
+    if(m.id === 'projectModal' && !project.name) return;
+    if(m.id === 'groupModal' && !groups.length) return;
+    m.classList.remove('open');
+  });
+  if((e.ctrlKey||e.metaKey) && e.key === 'n'){ e.preventDefault(); openAddStudy(); }
+  if((e.ctrlKey||e.metaKey) && e.key === 'e'){ e.preventDefault(); exportExcel(); }
+});
+
+document.querySelectorAll('.modal-overlay').forEach(overlay => {
+  overlay.addEventListener('click', e => {
+    if(e.target === overlay){
+      if(overlay.id === 'projectModal') closeProjectModal();
+      else if(overlay.id === 'groupModal') closeGroupModal();
+      else overlay.classList.remove('open');
+    }
+  });
+});
+
+document.addEventListener('keydown', e => {
+  if(e.key === 'Enter' && document.getElementById('studyModal').classList.contains('open')) saveStudyModal();
+});
+
+document.addEventListener('DOMContentLoaded', () => {
+  const zone = document.getElementById('uploadZone');
+  if(zone){
+    zone.addEventListener('dragover',  e => { e.preventDefault(); zone.classList.add('drag-over'); });
+    zone.addEventListener('dragleave', () => zone.classList.remove('drag-over'));
+    zone.addEventListener('drop', e => {
+      e.preventDefault(); zone.classList.remove('drag-over');
+      const file = e.dataTransfer.files[0];
+      if(file){ document.getElementById('csvInput').files = e.dataTransfer.files; handleCSVFile({target:{files:[file]}}); }
+    });
+  }
+});
+
+// ═══════════════════════════════════════════
+// DATOS DEMOSTRATIVOS (EN ESPAÑOL)
+// ═══════════════════════════════════════════
+function loadDemoProject(){
+  project = { name:'Demo Workspace: Diagnostic Accuracy Review', createdDate:new Date().toISOString().slice(0,10) };
+
+  const gQ2 = {
+    id:'g'+(nextGroupId++), name:'Colorectal Cancer (QUADAS-2)', framework:'QUADAS-2',
+    createdDate:new Date().toISOString().slice(0,10), domains: defaultDomains(), nextId:4, activeId:1,
+    studies:[
+      { id:1, ref:'[1]', title:'Chen et al.', authors:'Chen L, Wang Y, Zhao H', doi:'10.1234/chen2021', year:'2021', condition:'Colorectal Cancer', indexTest:'CT Colonography',
+        answers:{q1_1:'unclear',q1_2:'yes',q1_3:'yes',q2_1:'yes',q2_2:'yes',q3_1:'yes',q3_2:'unclear',q4_1:'yes',q4_2:'yes',q4_4:'yes',q4_3:'yes'},
+        rob:{d1:'unclear',d2:'low',d3:'unclear',d4:'low'}, app:{d1:'low',d2:'low',d3:'low'},
+        notes:{d1:'',d2:'',d3:'Adequate reference standard but not always blinded.',d4:''} },
+      { id:2, ref:'[2]', title:'Matsuzawa et al.', authors:'Matsuzawa K, Ito S', doi:'10.1234/matsuzawa2021', year:'2021', condition:'Colorectal Cancer', indexTest:'Fecal Calprotectin',
+        answers:{q1_1:'unclear',q1_2:'yes',q1_3:'yes',q2_1:'no',q2_2:'yes',q3_1:'yes',q3_2:'unclear',q4_1:'yes',q4_2:'yes',q4_4:'yes',q4_3:'yes'},
+        rob:{d1:'unclear',d2:'high',d3:'unclear',d4:'low'}, app:{d1:'low',d2:'low',d3:'low'},
+        notes:{d1:'',d2:'Index test results were not blinded to the reference standard.',d3:'',d4:''} },
+      { id:3, ref:'[3]', title:'Rao et al.', authors:'Rao P, Kumar S', doi:'10.1234/rao2022', year:'2022', condition:'Acute Appendicitis', indexTest:'Abdominal Ultrasound',
+        answers:{q1_1:'unclear',q1_2:'yes',q1_3:'yes',q2_1:'unclear',q2_2:'yes',q3_1:'yes',q3_2:'yes',q4_1:'yes',q4_2:'yes',q4_4:'yes',q4_3:'yes'},
+        rob:{d1:'unclear',d2:'unclear',d3:'low',d4:'low'}, app:{d1:'low',d2:'low',d3:'low'}, notes:{} },
+    ]
+  };
+
+  const gQ3 = {
+    id:'g'+(nextGroupId++), name:'Typhoid Diagnostics (QUADAS-3)', framework:'QUADAS-3',
+    createdDate:new Date().toISOString().slice(0,10), domains: defaultDomainsQ3(), nextId:3, activeId:1,
+    studies:[
+      { id:1, ref:'[1]', title:'Okafor et al.', authors:'Okafor N, Diallo M', doi:'10.1234/okafor2025', year:'2025', condition:'Typhoid', indexTest:'Dipstick test',
+        estimateCount:3,
+        rationale:'Estimates 1 and 3: The district hospitals only used blood culture which is not the most reliable reference standard. There is also insufficient information on how participants were enrolled.',
+        info:{p1_p0:'Single-gate',p1_p1:'Prospective',p1_p2:'Consecutive patients',p1_p3:'None',p1_app:'The patients in this study were people with high suspicion of typhoid seen in a hospital setting.'},
+        answers:{
+          'p1_1@0':'yes','p1_2@0':'py','p1_3@0':'ni','p1_4@0':'ni',
+          'p1_1@1':'yes','p1_2@1':'py','p1_3@1':'ni','p1_4@1':'ni',
+          'p1_1@2':'yes','p1_2@2':'py','p1_3@2':'ni','p1_4@2':'ni',
+          'p2_1@0':'yes','p2_2@0':'py','p2_3@0':'ni','p2_4@0':'yes',
+          'p2_1@1':'yes','p2_2@1':'py','p2_3@1':'ni','p2_4@1':'yes',
+          'p2_1@2':'yes','p2_2@2':'py','p2_3@2':'ni','p2_4@2':'yes',
+          'p3_1@0':'no','p3_2@0':'yes','p3_3@0':'no','p3_4@0':'yes','p3_5@0':'ni','p3_6@0':'ni','p3_7@0':'ni','p3_8@0':'yes',
+          'p3_1@1':'yes','p3_2@1':'yes','p3_3@1':'yes','p3_4@1':'yes','p3_5@1':'ni','p3_6@1':'ni','p3_7@1':'ni','p3_8@1':'yes',
+          'p3_1@2':'no','p3_2@2':'yes','p3_3@2':'no','p3_4@2':'yes','p3_5@2':'ni','p3_6@2':'ni','p3_7@2':'ni','p3_8@2':'yes',
+          'p4_1@0':'yes','p4_2@0':'yes','p4_3@0':'yes','p4_4@0':'yes',
+          'p4_1@1':'yes','p4_2@1':'yes','p4_3@1':'yes','p4_4@1':'yes',
+          'p4_1@2':'yes','p4_2@2':'yes','p4_3@2':'yes','p4_4@2':'yes'
+        },
+        rob:{}, app:{'p1@0':'high','p1@1':'high','p1@2':'high','p2@0':'high','p2@1':'high','p2@2':'high','p3@0':'high','p3@1':'low','p3@2':'high'},
+        notes:{p1:'No information on the criteria for clinical suspicion of typhoid.',p2:'',p3:'Estimates 1 and 3: district hospitals only used blood culture.',p4:''} },
+      { id:2, ref:'[2]', title:'Singh et al.', authors:'Singh R, Patel K', doi:'10.1234/singh2026', year:'2026', condition:'Typhoid', indexTest:'Widal test',
+        rationale:'Single threshold, well-blinded study.',
+        info:{p1_p0:'Single-gate',p1_p1:'Prospective',p1_p2:'Consecutive patients',p1_p3:'Adults only'},
+        answers:{p1_1:'yes',p1_2:'yes',p1_3:'yes',p1_4:'py',p2_1:'yes',p2_2:'py',p2_3:'py',p2_4:'yes',p3_1:'yes',p3_2:'yes',p3_3:'yes',p3_4:'yes',p3_5:'yes',p3_6:'yes',p3_7:'yes',p3_8:'yes',p4_1:'yes',p4_2:'yes',p4_3:'yes',p4_4:'yes'},
+        rob:{}, app:{p1:'low',p2:'low',p3:'low'},
+        notes:{p1:'',p2:'',p3:'',p4:''} },
+    ]
+  };
+
+  groups = [gQ2, gQ3];
+  activeGroupId = gQ3.id;
+  loadGroupWorking();
+  render();
+  document.getElementById('projectModal').classList.remove('open');
+  document.getElementById('groupModal').classList.remove('open');
+  toast('Demo workspace loaded (2 reviews, QUADAS-3 with multi-estimate)', 'success');
+}
+
+// ═══════════════════════════════════════════
+// INICIALIZACIÓN (BOOT)
+// ═══════════════════════════════════════════
+(function boot(){
+  const loaded = loadState();
+  if(!loaded){
+    openProjectModal(true);
+    const intro = document.getElementById('projectModalIntro');
+    intro.innerHTML += ` <a href="#" onclick="loadDemoProject();return false;" style="color:var(--accent);font-weight:700">Or try it with demo data</a>`;
+  } else {
+    render();
+    if(!currentGroup()) openGroupModal(true);
+    toast('Workspace loaded', 'success');
+  }
+})();
+function renderCsvGuide(){
+  const el=document.getElementById('csvGuide'); if(!el) return;
+  const lc=t=>t.charAt(0).toLowerCase()+t.slice(1);
+  const base=[['ref',"The article's reference (optional)",'[1]'],['authors','The authors of the article','Smith et al.'],['title','Title of the article (optional)','Diagnostic accuracy of test X'],['doi','DOI of the article (optional)','10.1000/xyz123'],['year','Year of the article (optional)','2026'],['condition','Target condition (optional)','Type 2 diabetes'],['index_test','The specific test whose diagnostic accuracy is being evaluated (optional)','Abdominal ultrasound']];
+  const tbl=rows=>`<table class="guide-table"><thead><tr><th>Label</th><th>Description</th><th>Example</th></tr></thead><tbody>${rows.map(r=>`<tr><td><code>${r[0]}</code></td><td>${escapeHtml(r[1])}</td><td>${escapeHtml(r[2]||'')}</td></tr>`).join('')}</tbody></table>`;
+  const robRows=(n,i,fwk)=>[[n+'_rob',`Risk of bias judgment of domain ${i+1}. Exported for reference; when importing it is only used if ${n}_rob_override is Yes`,fwk==='q3'?'Low/High/II':'Low/High/Unclear'],
+    [n+'_rob_override',`Yes if the risk of bias of domain ${i+1} was set by manual override, No if it was calculated automatically`,'Yes/No']];
+  const q2=[...base];
+  defaultDomains().forEach((d,i)=>{ const n='d_'+(i+1);
+    d.questions.forEach((q,j)=>q2.push([n+'_q'+(j+1),`Question ${j+1} of domain ${i+1}: ${q.text}`,'Yes/No/Unclear']));
+    q2.push(...robRows(n,i,'q2'));
+    if(d.hasApplicability) q2.push([n+'_app',`Applicability concerns, domain ${i+1} (${d.name})`,'High/Low/Unclear']);
+    q2.push([n+'_notes',`Notes / justification of domain ${i+1} (optional; required when the risk of bias is overridden)`,'']); });
+  const q3=[...base];
+  defaultDomainsQ3().forEach((d,i)=>{ const n='d_'+(i+1);
+    (d.prompts||[]).forEach((p,k)=>q3.push([n+'_dbox'+(k+1),p+' (optional)','']));
+    d.questions.forEach((q,j)=>q3.push([n+'_q'+(j+1),`Question ${j+1} of domain ${i+1}: ${q.text}`,'Y/PY/N/PN/NI/II']));
+    q3.push(...robRows(n,i,'q3'));
+    q3.push([n+'_rob_rationale',`Rationale for judgement of ${lc(d.riskLabel)} (required when the risk of bias is overridden)`,'']);
+    if(d.hasApplicability){ q3.push([n+'_app',d.appLabel,'Low/High/II']); q3.push([n+'_app_rationale',`Rationale for judgement of ${lc(d.appLabel)} (optional)`,'']); } });
+  q3.push(['rationale','Overall rationale for the study (optional), shown in the Rationale column of the traffic light plot','']);
+  const cu=[...base,['d_1_dbox','Description box: free-text information about domain 1 (optional)',''],['d_1_q1','Question 1 of domain 1','One of the answer options defined in the review (e.g. Yes/No/Unclear)'],['d_1_q2','Question 2 of domain 1 (one column per question)',''],...robRows('d_1',0,'cu'),['d_1_app','Applicability concerns, domain 1','High/Low/Unclear'],['d_1_notes','Notes / justification of domain 1 (optional; required when the risk of bias is overridden)',''],['d_2_dbox, d_2_q1, ...','The same group of columns is repeated for every domain, in this order. The downloaded template always matches the review exactly.','']];
+  cu.push(['rationale','Overall rationale for the study (optional). Present only when "Enable overall rationale" is turned on in the review','']);
+  el.innerHTML=`<h3>CSV fields</h3><p>Columns appear in the same order as in the form and in the downloaded template. Risk of bias is calculated automatically from the answers; the <code>_rob</code> column records the final judgment and <code>_rob_override</code> records whether it was set manually. Optional fields can be left empty. Files made with earlier versions (<code>_info</code> columns, QUADAS-2 files with three Flow and Timing questions, QUADAS-3 justifications in <code>_rob</code>) can still be imported.</p>
+    <details><summary><strong>QUADAS-2</strong></summary>${tbl(q2)}</details>
+    <details><summary><strong>QUADAS-3</strong></summary>${tbl(q3)}</details>
+    <details><summary><strong>Custom</strong></summary>${tbl(cu)}</details>`;
+}
+renderCsvGuide();
+</script>
+</body>
+</html>

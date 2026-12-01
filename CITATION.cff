@@ -1,0 +1,36 @@
+cff-version: 1.2.0
+message: "If you use this software, please cite it as below, together with the original QUADAS publication for the framework you used."
+title: "QUADAS Multi-Framework Risk of Bias Evaluator"
+type: software
+version: "6.4.0"
+date-released: "2026-11-30"
+license: MIT
+url: "https://proyecto-quadas.vercel.app/"
+repository-code: "https://github.com/HectorSebastianJ/SISTEMA-QUADAS"
+authors:
+  - family-names: "Jimenez Jimenez"
+    given-names: "Hector Sebastian"
+    affiliation: "Universidad Autónoma Benito Juárez de Oaxaca"
+  - family-names: "Ambros Antemate"
+    given-names: "Jorge Fernando"
+    affiliation: "Universidad Autónoma Benito Juárez de Oaxaca"
+keywords:
+  - QUADAS-2
+  - QUADAS-3
+  - risk of bias
+  - diagnostic test accuracy
+  - systematic review
+  - evidence-based medicine
+references:
+  - type: article
+    title: "QUADAS-2: a revised tool for the quality assessment of diagnostic accuracy studies"
+    authors:
+      - family-names: "Whiting"
+        given-names: "Penny F."
+      - name: "et al."
+    journal: "Annals of Internal Medicine"
+    year: 2011
+    volume: 155
+    issue: 8
+    start: 529
+    end: 536

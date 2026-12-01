@@ -1,0 +1,30 @@
+# OS
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Editors
+.vscode/
+.idea/
+*.swp
+*~
+
+# Vercel
+.vercel/
+
+# Node (in case a build step is added later)
+node_modules/
+npm-debug.log*
+
+# Environment / secrets
+.env
+.env.*
+
+# Local test data (real review data should not be committed)
+data-local/
+*.local.csv
+*.local.xlsx
+
+# Professor feedback PDFs and private notes
+correcciones/
+notes/
